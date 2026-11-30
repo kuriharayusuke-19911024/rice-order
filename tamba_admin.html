@@ -218,6 +218,23 @@ textarea{resize:vertical;min-height:60px;}
 }
 .map-filter-btn.active{background:var(--soil);color:var(--straw);border-color:var(--soil);}
 #bulkMap{flex:1;width:100%;min-height:300px;}
+/* ピン設定モーダル */
+.pin-modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.75);display:flex;align-items:center;justify-content:center;z-index:700;opacity:0;pointer-events:none;transition:opacity 0.2s;}
+.pin-modal-overlay.show{opacity:1;pointer-events:all;}
+.pin-modal-box{background:#fff;border-radius:16px;width:95%;max-width:860px;height:90svh;max-height:90svh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,0.5);overflow:hidden;}
+@supports not (height:1svh){.pin-modal-box{height:85vh;max-height:85vh;}}
+.pin-modal-header{display:flex;align-items:center;gap:10px;padding:12px 16px;background:var(--leaf);color:#fff;flex-shrink:0;flex-wrap:wrap;}
+.pin-modal-title{font-family:'Noto Serif JP',serif;font-size:0.95rem;font-weight:700;}
+.pin-modal-hint{font-size:0.75rem;opacity:0.85;flex:1;}
+.pin-modal-close{margin-left:auto;background:none;border:1px solid rgba(255,255,255,0.4);color:#fff;padding:5px 12px;border-radius:20px;font-size:0.76rem;cursor:pointer;font-family:'Noto Sans JP',sans-serif;}
+.pin-field-list{padding:10px 14px;background:#f5f0e8;border-bottom:1px solid rgba(200,169,110,0.2);flex-shrink:0;display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
+.pin-field-btn{padding:5px 11px;border:1.5px solid rgba(139,94,60,0.25);border-radius:20px;background:#fff;font-size:0.76rem;cursor:pointer;font-family:'Noto Sans JP',sans-serif;transition:all 0.15s;white-space:nowrap;}
+.pin-field-btn.active{background:var(--leaf);color:#fff;border-color:var(--leaf);}
+.pin-field-btn.has-pin{background:#e6f4e4;border-color:var(--leaf-light);}
+#pinSetMap{flex:1;width:100%;min-height:200px;}
+.pin-status-bar{padding:8px 14px;background:#fff;border-top:1px solid rgba(200,169,110,0.15);font-size:0.8rem;color:var(--text-mid);flex-shrink:0;display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+/* 地図モーダルフィルター履歴ボタン */
+.map-toggle-wrap{margin-left:auto;display:flex;align-items:center;gap:6px;}
 /* 追加 */
 .status-bar{font-size:0.85rem;padding:6px 12px;margin-bottom:10px;border-radius:8px;background:#f5f5f5;color:#666;}
 .badge{display:inline-block;font-size:0.7rem;padding:2px 8px;border-radius:10px;font-weight:600;white-space:nowrap;}
@@ -512,10 +529,32 @@ textarea{resize:vertical;min-height:60px;}
     <div class="map-modal-header">
       <span style="font-size:1.4rem;">🗺️</span>
       <div class="map-modal-title">散布予定地 一括マップ（表示中の発注）</div>
+      <div class="map-toggle-wrap">
+        <button class="map-filter-btn active" id="mapModeBtn" onclick="toggleMapMode()">🗓 予定のみ表示</button>
+      </div>
       <button class="map-modal-close" onclick="closeBulkMap()">✕ 閉じる</button>
     </div>
     <div class="map-modal-filters" id="bulkMapFilters"></div>
     <div id="bulkMap"></div>
+  </div>
+</div>
+
+<!-- ピン設定モーダル -->
+<div class="pin-modal-overlay" id="pinSetModal">
+  <div class="pin-modal-box">
+    <div class="pin-modal-header">
+      <span style="font-size:1.3rem;">📍</span>
+      <div class="pin-modal-title" id="pinModalTitle">ピンを設定</div>
+      <div class="pin-modal-hint">地図をクリックしてピンを設定 → 「保存」ボタンで確定</div>
+      <button class="pin-modal-close" onclick="closePinModal()">✕ 閉じる</button>
+    </div>
+    <div class="pin-field-list" id="pinFieldBtns"></div>
+    <div id="pinSetMap"></div>
+    <div class="pin-status-bar">
+      <span id="pinStatusText">圃場を選んでから地図をクリックしてください</span>
+      <button class="btn btn-outline btn-sm" onclick="clearCurrentPin()" id="pinClearBtn" style="display:none;">🗑 このピンを消す</button>
+      <button class="btn btn-primary btn-sm" onclick="savePins()" id="pinSaveBtn" style="margin-left:auto;">💾 保存してマップに反映</button>
+    </div>
   </div>
 </div>
 
@@ -834,6 +873,7 @@ function openOrderModal(i){
   const btns=[];
   if(st==='未確認') btns.push({label:'✅ 確認する',cls:'btn-green',fn:()=>{closeModal();confirmOrder(i);}});
   if(['未確認','確認済'].includes(st)) btns.push({label:'🚜 散布実績を記録',fn:()=>{closeModal();recordFromOrder(i);}});
+  btns.push({label:'📍 地図ピンを設定',cls:'btn-outline',fn:()=>{closeModal();openPinModal(i);}});
   btns.push({label:'見積書',cls:'btn-outline',fn:()=>printEstimate(i)});
   if(st==='キャンセル') btns.push({label:'↩ キャンセルを取り消す',cls:'btn-outline',fn:()=>{closeModal();post('setOrderStatus',{key:o.key,status:'未確認'});}});
   else btns.push({label:'キャンセルにする',cls:'btn-danger',fn:()=>{
@@ -1349,24 +1389,56 @@ function clearProxyForm(){
 addProxyField();
 
 // ===== 地図 =====
-let bulkMapInstance=null,bulkMarkers=[],allBulkData=[];
+let bulkMapInstance=null,bulkMarkers=[],allBulkData=[],showHistoryMode=false;
 const FARMER_COLORS=['#c85a2a','#4a6741','#1a6b8a','#7a4098','#b5860d','#1a7a5e','#8a1a1a','#2a5a8a','#5c6b1a','#6b2a5c'];
+function buildBulkData(includeCompleted){
+  const data=[];const names=[];
+  filteredOrders().forEach(o=>{
+    const st=orderStatus(o);
+    if(!includeCompleted && st==='散布済') return;
+    if(!names.includes(o.name))names.push(o.name);
+    o.fields.forEach(f=>{if(f.lat&&f.lng)data.push({name:o.name,fieldName:f.name,qty:f.qty,service:f.service,lat:f.lat,lng:f.lng,
+      address:f.address,dateFrom:o.dateFrom,dateTo:o.dateTo,farmerIdx:names.indexOf(o.name),completed:st==='散布済'});});});
+  return {data,names};
+}
 function openBulkMap(){
-  allBulkData=[];const names=[];
-  filteredOrders().forEach(o=>{if(!names.includes(o.name))names.push(o.name);
-    o.fields.forEach(f=>{if(f.lat&&f.lng)allBulkData.push({name:o.name,fieldName:f.name,qty:f.qty,service:f.service,lat:f.lat,lng:f.lng,
-      address:f.address,dateFrom:o.dateFrom,dateTo:o.dateTo,farmerIdx:names.indexOf(o.name)});});});
-  if(!allBulkData.length){showToast('⚠️ 地図ピンが設定された発注がありません');return;}
+  showHistoryMode=false;
+  const {data,names}=buildBulkData(false);
+  allBulkData=data;
+  const btn=document.getElementById('mapModeBtn');
+  if(btn){btn.textContent='🗓 予定のみ表示';btn.classList.add('active');}
+  if(!allBulkData.length){
+    // 予定がない場合、全件確認
+    const {data:all}=buildBulkData(true);
+    if(!all.length){showToast('⚠️ 地図ピンが設定された発注がありません');return;}
+    showToast('⚠️ 散布予定の発注がありません。「過去の実績も表示」に切り替えます');
+    showHistoryMode=true;allBulkData=all;
+    if(btn){btn.textContent='📋 全実績を表示中';btn.classList.remove('active');}
+  }
+  buildBulkFilters(allBulkData,names.length?names:allBulkData.map(d=>d.name).filter((v,i,a)=>a.indexOf(v)===i));
+  document.getElementById('bulkMapModal').classList.add('show');
+  if(!window.google){const s=document.createElement('script');s.src=`https://maps.googleapis.com/maps/api/js?key=${MAPS_API_KEY}&language=ja`;
+    s.onload=()=>initBulkMap();document.head.appendChild(s);}else setTimeout(initBulkMap,100);
+}
+function toggleMapMode(){
+  showHistoryMode=!showHistoryMode;
+  const {data,names}=buildBulkData(showHistoryMode);
+  allBulkData=data;
+  const btn=document.getElementById('mapModeBtn');
+  if(btn){btn.textContent=showHistoryMode?'📋 全実績を表示中':'🗓 予定のみ表示';
+    if(showHistoryMode)btn.classList.remove('active');else btn.classList.add('active');}
+  const uniqueNames=names.length?names:allBulkData.map(d=>d.name).filter((v,i,a)=>a.indexOf(v)===i);
+  buildBulkFilters(allBulkData,uniqueNames);
+  renderBulkMarkers(allBulkData);
+}
+function buildBulkFilters(data,names){
   const fe=document.getElementById('bulkMapFilters');fe.innerHTML='';
   const mk=(label,filter,color)=>{const b=document.createElement('button');b.className='map-filter-btn'+(filter==null?' active':'');
     b.innerHTML=(color?`<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${color};margin-right:5px;"></span>`:'')+esc(label);
     b.onclick=()=>{fe.querySelectorAll('.map-filter-btn').forEach(x=>x.classList.remove('active'));b.classList.add('active');
-      renderBulkMarkers(filter==null?allBulkData:allBulkData.filter(d=>d.name===filter));};fe.appendChild(b);};
-  mk(`全件（${allBulkData.length}か所）`,null);
-  names.forEach((n,i)=>{const c=allBulkData.filter(d=>d.name===n).length;if(c)mk(`${n}様（${c}か所）`,n,FARMER_COLORS[i%FARMER_COLORS.length]);});
-  document.getElementById('bulkMapModal').classList.add('show');
-  if(!window.google){const s=document.createElement('script');s.src=`https://maps.googleapis.com/maps/api/js?key=${MAPS_API_KEY}&language=ja`;
-    s.onload=()=>initBulkMap();document.head.appendChild(s);}else setTimeout(initBulkMap,100);
+      renderBulkMarkers(filter==null?data:data.filter(d=>d.name===filter));};fe.appendChild(b);};
+  mk(`全件（${data.length}か所）`,null);
+  names.forEach((n,i)=>{const c=data.filter(d=>d.name===n).length;if(c)mk(`${n}様（${c}か所）`,n,FARMER_COLORS[i%FARMER_COLORS.length]);});
 }
 function initBulkMap(){
   bulkMapInstance=new google.maps.Map(document.getElementById('bulkMap'),{center:{lat:35.2178,lng:135.0456},zoom:11,mapTypeId:'hybrid',
@@ -1376,11 +1448,11 @@ function initBulkMap(){
 function renderBulkMarkers(data){
   bulkMarkers.forEach(m=>m.setMap(null));bulkMarkers=[];if(!bulkMapInstance)return;
   const bounds=new google.maps.LatLngBounds();const info=new google.maps.InfoWindow();
-  data.forEach((d,i)=>{const color=FARMER_COLORS[d.farmerIdx%FARMER_COLORS.length];
+  data.forEach((d,i)=>{const color=d.completed?'#999999':FARMER_COLORS[d.farmerIdx%FARMER_COLORS.length];
     const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="36" height="48" viewBox="0 0 36 48"><path d="M18 0C8.06 0 0 8.06 0 18c0 13.5 18 30 18 30S36 31.5 36 18C36 8.06 27.94 0 18 0z" fill="${color}" stroke="white" stroke-width="2.5"/><circle cx="18" cy="18" r="10" fill="white" opacity="0.95"/><text x="18" y="23" text-anchor="middle" font-size="11" font-weight="bold" font-family="sans-serif" fill="${color}">${i+1}</text></svg>`;
     const m=new google.maps.Marker({position:{lat:d.lat,lng:d.lng},map:bulkMapInstance,title:`${d.name}様・${d.fieldName}`,
       icon:{url:'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(svg),scaledSize:new google.maps.Size(36,48),anchor:new google.maps.Point(18,48)}});
-    m.addListener('click',()=>{info.setContent(`<div style="font-size:0.84rem;min-width:180px;"><div style="font-weight:700;">👤 ${esc(d.name)}様</div>
+    m.addListener('click',()=>{info.setContent(`<div style="font-size:0.84rem;min-width:180px;"><div style="font-weight:700;">👤 ${esc(d.name)}様${d.completed?' ✅散布済':''}</div>
       <div>📍 ${esc(d.fieldName)}</div><div>📦 ${d.qty}t　🚜 ${esc(d.service)}</div><div>📅 ${esc(d.dateFrom)}〜${esc(d.dateTo)}</div>
       <a href="https://maps.google.com/?q=${d.lat},${d.lng}" target="_blank">Googleマップで開く →</a></div>`);info.open(bulkMapInstance,m);});
     bulkMarkers.push(m);bounds.extend({lat:d.lat,lng:d.lng});});
@@ -1388,6 +1460,94 @@ function renderBulkMarkers(data){
 }
 function closeBulkMap(){document.getElementById('bulkMapModal').classList.remove('show');}
 document.getElementById('bulkMapModal').addEventListener('click',e=>{if(e.target.id==='bulkMapModal')closeBulkMap();});
+
+// ===== ピン設定 =====
+let pinMapInstance=null,pinCurrentMarkers={},pinCurrentFieldIdx=null,pinOrderIdx=null,pinEditData=[];
+function openPinModal(orderIdx){
+  const o=S.orders[orderIdx];if(!o)return;
+  pinOrderIdx=orderIdx;pinCurrentFieldIdx=null;pinCurrentMarkers={};
+  // 現在のピン情報をコピー
+  pinEditData=o.fields.map(f=>({name:f.name,addr:f.address||f.addr||'',lat:f.lat,lng:f.lng}));
+  document.getElementById('pinModalTitle').textContent=`📍 ${esc(o.name)}様　ピンを設定`;
+  // 圃場ボタンを生成
+  const container=document.getElementById('pinFieldBtns');container.innerHTML='';
+  pinEditData.forEach((f,i)=>{
+    const b=document.createElement('button');b.className='pin-field-btn'+(f.lat&&f.lng?' has-pin':'');
+    b.textContent=(f.lat&&f.lng?'✅ ':'📍 ')+(f.name||`圃場${i+1}`);
+    b.dataset.idx=i;b.onclick=()=>selectPinField(i);container.appendChild(b);});
+  document.getElementById('pinSetModal').classList.add('show');
+  if(!window.google){const s=document.createElement('script');s.src=`https://maps.googleapis.com/maps/api/js?key=${MAPS_API_KEY}&language=ja`;
+    s.onload=()=>initPinMap();document.head.appendChild(s);}else setTimeout(initPinMap,100);
+}
+function initPinMap(){
+  pinMapInstance=new google.maps.Map(document.getElementById('pinSetMap'),{
+    center:{lat:35.2178,lng:135.0456},zoom:12,mapTypeId:'hybrid',
+    gestureHandling:'greedy',mapTypeControl:false,streetViewControl:false});
+  // 既存ピンを描画
+  pinEditData.forEach((f,i)=>{if(f.lat&&f.lng)placePinMarker(i,f.lat,f.lng);});
+  // クリックでピン設置
+  pinMapInstance.addListener('click',e=>{
+    if(pinCurrentFieldIdx===null){showToast('先に上の圃場ボタンを選んでください');return;}
+    const lat=e.latLng.lat(),lng=e.latLng.lng();
+    pinEditData[pinCurrentFieldIdx].lat=lat;pinEditData[pinCurrentFieldIdx].lng=lng;
+    placePinMarker(pinCurrentFieldIdx,lat,lng);
+    updatePinFieldBtn(pinCurrentFieldIdx,true);
+    document.getElementById('pinStatusText').textContent=`📍 ${pinEditData[pinCurrentFieldIdx].name||'圃場'}: ${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+    document.getElementById('pinClearBtn').style.display='';});
+  // 既存ピンがあれば中心に
+  const pinned=pinEditData.filter(f=>f.lat&&f.lng);
+  if(pinned.length){const b=new google.maps.LatLngBounds();pinned.forEach(f=>b.extend({lat:f.lat,lng:f.lng}));
+    pinMapInstance.fitBounds(b);if(pinned.length===1)pinMapInstance.setZoom(15);}
+}
+function placePinMarker(idx,lat,lng){
+  if(pinCurrentMarkers[idx])pinCurrentMarkers[idx].setMap(null);
+  const f=pinEditData[idx];
+  const m=new google.maps.Marker({position:{lat,lng},map:pinMapInstance,
+    title:f.name||`圃場${idx+1}`,label:{text:String(idx+1),color:'#fff',fontWeight:'bold'}});
+  m.addListener('click',()=>selectPinField(idx));
+  pinCurrentMarkers[idx]=m;
+}
+function selectPinField(idx){
+  pinCurrentFieldIdx=idx;
+  const f=pinEditData[idx];
+  document.querySelectorAll('.pin-field-btn').forEach((b,i)=>{b.classList.toggle('active',i===idx);});
+  document.getElementById('pinStatusText').textContent=
+    f.lat&&f.lng?`📍 ${f.name||'圃場'}: ${f.lat.toFixed(6)}, ${f.lng.toFixed(6)}（地図をクリックして移動）`
+    :`${f.name||'圃場'}を選択中 — 地図をクリックしてピンを設定`;
+  document.getElementById('pinClearBtn').style.display=f.lat&&f.lng?'':'none';
+}
+function updatePinFieldBtn(idx,hasPin){
+  const btns=document.querySelectorAll('.pin-field-btn');
+  if(btns[idx]){btns[idx].className='pin-field-btn active'+(hasPin?' has-pin':'');
+    btns[idx].textContent=(hasPin?'✅ ':'📍 ')+(pinEditData[idx].name||`圃場${idx+1}`);}
+}
+function clearCurrentPin(){
+  if(pinCurrentFieldIdx===null)return;
+  pinEditData[pinCurrentFieldIdx].lat=null;pinEditData[pinCurrentFieldIdx].lng=null;
+  if(pinCurrentMarkers[pinCurrentFieldIdx])pinCurrentMarkers[pinCurrentFieldIdx].setMap(null);
+  delete pinCurrentMarkers[pinCurrentFieldIdx];
+  updatePinFieldBtn(pinCurrentFieldIdx,false);
+  document.getElementById('pinStatusText').textContent='ピンを消しました。地図をクリックして再設定できます';
+  document.getElementById('pinClearBtn').style.display='none';
+}
+async function savePins(){
+  const o=S.orders[pinOrderIdx];if(!o)return;
+  // R列フォーマット: 圃場名: 住所(lat,lng)／圃場名2: 住所2(lat2,lng2)
+  const parts=pinEditData.map(f=>{
+    const name=f.name||'';const addr=f.addr||f.address||'';
+    if(f.lat&&f.lng)return `${name}: ${addr}(${f.lat.toFixed(6)},${f.lng.toFixed(6)})`;
+    return null;}).filter(Boolean);
+  const pinText=parts.join('／');
+  document.getElementById('pinSaveBtn').disabled=true;
+  document.getElementById('pinSaveBtn').textContent='保存中…';
+  await post('savePins',{key:o.key,pins:pinText});
+  document.getElementById('pinSaveBtn').disabled=false;
+  document.getElementById('pinSaveBtn').textContent='💾 保存してマップに反映';
+  showToast('✅ ピン情報を保存しました');
+  closePinModal();
+}
+function closePinModal(){document.getElementById('pinSetModal').classList.remove('show');}
+document.getElementById('pinSetModal').addEventListener('click',e=>{if(e.target.id==='pinSetModal')closePinModal();});
 
 // ===== 旧版（この端末だけに保存されていたデータ）=====
 function showLegacyNotice(){

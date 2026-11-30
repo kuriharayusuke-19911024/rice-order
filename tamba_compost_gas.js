@@ -173,6 +173,7 @@ function doPost(e) {
         case 'deleteInvoice':   return deleteInvoice_(data);
         case 'stockMove':       return stockMove_(data);
         case 'saveSettings':    return saveSettings_(data);
+        case 'savePins':        return savePins_(data);
       }
       return { result: 'error', message: '不明なアクション: ' + action };
     });
@@ -216,6 +217,25 @@ function saveOrder_(d) {
       d.totalQty || d.totalQuantity || '', d.remarks || '', d.lineName || '', d.source || 'フォーム'
     ]);
   }
+}
+
+// ══════════════════════════════════════
+// ピン情報保存（発注一覧のR列を更新）
+// d.key = "受付日時|氏名", d.pins = "圃場名: 住所(lat,lng)／..." 形式
+// ══════════════════════════════════════
+function savePins_(d) {
+  var sh = ss_().getSheetByName(SHEET_ORDERS);
+  if (!sh) return { result: 'error', message: '発注一覧シートが見つかりません' };
+  var values = sh.getDataRange().getDisplayValues();
+  var updated = 0;
+  for (var i = 1; i < values.length; i++) {
+    var rowKey = values[i][0] + '|' + values[i][1];
+    if (rowKey === d.key) {
+      sh.getRange(i + 1, 18).setValue(d.pins || ''); // R列=18列目
+      updated++;
+    }
+  }
+  return updated > 0 ? { result: 'ok', updated: updated } : { result: 'error', message: '該当する発注が見つかりません' };
 }
 
 // ══════════════════════════════════════
