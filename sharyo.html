@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#4fb3e8">
+<title>車両・機械の整備台帳</title>
+<meta name="claude:search" content="会社の車両と農業機械の車検・保険・自主検査の期限とエンジンオイル交換を管理する整備台帳。車両ごとにメーターやアワーメーター、整備記録を残し、期限が近いものや過ぎたものを色で知らせる。車検管理表、点検記録簿のようなアプリ。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: 現場で毎日使う道具
+   IDEA 整備工場の壁に貼る「期限ボード」と車両ごとの整備記録簿
+   PICTURE 12か月の期限ボード（月ごとに来る期限の札）
+   COLOUR 白地、濃紺の文字、空色の帯、オレンジ＝近い、赤＝過ぎた
+   TYPE BIZ UDPゴシック 700 + 400
+   LAYOUT 上に空色帯（題・件数・期限ボード）、下に車両カード。スマホは1列 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e8eef6);--sub:light-dark(#53647a,#9fb0c4);--band:light-dark(#4fb3e8,#123a5c);--bandink:light-dark(#0b1d33,#e8f4fc);--line:light-dark(#d6dee8,#263a52);--card:light-dark(#f6f9fc,#112238);--warn:#ff7a1a;--bad:light-dark(#d62828,#ff5a5a);--ok:light-dark(#2a8a4a,#5fd08a);--chip:light-dark(#ffffff,#0b1726)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "BIZ UDPGothic","Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.top{background:var(--band);color:var(--bandink);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 24px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.1;letter-spacing:-.02em;margin:0}
+.head{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between}
+.nums{display:flex;gap:10px;flex-wrap:wrap}
+.num{background:var(--chip);color:var(--ink);border-radius:10px;padding:8px 14px;min-width:92px}
+.num b{display:block;font-size:28px;line-height:1.1}
+.num span{font-size:13px;color:var(--sub)}
+.num.bad b{color:var(--bad)}.num.warn b{color:var(--warn)}
+.board{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:20px}
+.mon{background:color-mix(in srgb,var(--chip) 82%,transparent);color:var(--ink);border-radius:10px;padding:8px 10px;min-height:86px}
+.mon h3{margin:0 0 6px;font-size:14px;display:flex;justify-content:space-between}
+.mon h3 small{color:var(--sub);font-weight:400}
+.tag{display:block;font-size:13px;line-height:1.35;padding:3px 6px;border-radius:6px;margin-bottom:4px;background:var(--card);border-left:4px solid var(--line);cursor:pointer;overflow-wrap:anywhere}
+.tag.s-bad{border-color:var(--bad)}.tag.s-warn{border-color:var(--warn)}.tag.s-ok{border-color:var(--ok)}
+.mon.over{outline:3px solid var(--bad)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:16px}
+.bar h2{margin:0;font-size:24px}
+.filters{display:flex;flex-wrap:wrap;gap:6px}
+button,.btn{font:inherit;font-size:15px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:9px 14px;min-height:44px;cursor:pointer}
+button:hover{border-color:var(--ink)}
+button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+button.danger{color:var(--bad);border-color:var(--bad)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.car{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;cursor:pointer;display:flex;flex-direction:column;gap:8px}
+.car:hover{border-color:var(--ink)}
+.car .t{display:flex;justify-content:space-between;gap:8px;align-items:start}
+.car h3{margin:0;font-size:19px;line-height:1.3}
+.kind{font-size:13px;color:var(--sub)}
+.st{font-size:13px;font-weight:700;padding:3px 8px;border-radius:99px;white-space:nowrap;color:#fff}
+.st.s-bad{background:var(--bad)}.st.s-warn{background:var(--warn)}.st.s-ok{background:var(--ok)}.st.s-none{background:var(--sub)}
+.rows{display:grid;gap:3px;font-size:14px}
+.rows div{display:flex;justify-content:space-between;gap:10px}
+.rows span:first-child{color:var(--sub)}
+.rows .s-bad{color:var(--bad);font-weight:700}.rows .s-warn{color:var(--warn);font-weight:700}
+.empty{border:2px dashed var(--line);border-radius:14px;padding:28px;text-align:center;color:var(--sub)}
+.empty p{margin:0 0 14px}
+.note{font-size:13px;color:var(--sub)}
+dialog{border:none;border-radius:14px;padding:0;width:min(720px,100vw - 24px);max-height:calc(100svh - 24px);background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(5,15,30,.55)}
+.dlg{padding:20px}
+.dlg h2{margin:0 0 4px;font-size:24px}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:14px 0}
+.form label{display:grid;gap:4px;font-size:14px;color:var(--sub)}
+.form .wide{grid-column:1/-1}
+input,select,textarea{font:inherit;font-size:16px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
+fieldset{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0;grid-column:1/-1}
+legend{font-weight:700;padding:0 6px;color:var(--ink)}
+fieldset .form{margin:4px 0}
+.acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;position:sticky;bottom:0;background:var(--bg);padding-top:10px}
+.acts .sp{flex:1}
+.quick{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.log{border-top:1px solid var(--line);padding:10px 0;display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;font-size:14px}
+.log b{white-space:nowrap}
+.log .m{grid-column:2/-1;color:var(--sub)}
+.msg{background:var(--card);border-left:4px solid var(--warn);padding:10px 12px;border-radius:6px;margin-bottom:14px}
+@media(max-width:600px){.mon.e{display:none}.board{grid-template-columns:repeat(2,minmax(0,1fr))}.num{min-width:0;flex:1}}
+.sync{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;font-size:13px}
+.sync button{min-height:36px;padding:5px 12px;font-size:14px;background:var(--chip)}
+.sync input{width:9em;padding:5px 8px;font-size:15px}
+</style>
+</head>
+<body>
+
+<section class="band top"><div class="wrap">
+  <div class="head">
+    <div><h1>車両・機械の整備台帳</h1><div style="font-size:15px">車検・保険・自主検査の期限と、オイル交換の記録</div>
+      <div class="sync"><button id="reload">↻ 最新にする</button><span id="syncAt"></span><label>記録する人 <input id="who" placeholder="名前"></label></div></div>
+    <div class="nums" id="nums"></div>
+  </div>
+  <div class="board" id="board"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <div id="msg"></div>
+  <div class="bar">
+    <h2>車両一覧</h2>
+    <div class="filters" id="filters"></div>
+    <button class="pri" id="addBtn">＋ 車両を追加</button>
+  </div>
+  <div class="grid" id="list"></div>
+  <p class="note">ほかの人が入れた内容は「最新にする」で表示されます。オイル交換の間隔は初期値です。取扱説明書の値に直してください。電動フォークリフトなどエンジンオイルが無いものは間隔を空欄にすると管理しません。</p>
+</div></section>
+
+<dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
+
+<script>
+{
+// GAS のウェブアプリURL（sharyo_gas.js をデプロイしたURLを入れる）
+const API_URL = 'PASTE_YOUR_GAS_WEB_APP_URL_HERE';
+
+const KINDS=[
+ {k:'トラック',unit:'km',oil:10000,mo:6},
+ {k:'軽トラ',unit:'km',oil:5000,mo:6},
+ {k:'キャラバン',unit:'km',oil:10000,mo:6},
+ {k:'トラクター',unit:'h',oil:200,mo:12},
+ {k:'ボブキャット',unit:'h',oil:250,mo:12},
+ {k:'フォークリフト',unit:'h',oil:250,mo:12},
+ {k:'その他',unit:'km',oil:'',mo:''}];
+const LOGTYPES=['オイル交換','オイルフィルター交換','車検','特定自主検査','点検','修理','タイヤ交換','バッテリー交換','その他'];
+const DATES=[['shaken','車検満了'],['jibai','自賠責 満了'],['nini','任意保険 満了'],['jishu','特定自主検査'],['tax','自動車税 等']];
+const SOON=30;
+let cars=[],logs=[],filter='すべて',loaded=false,openId='';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const pd=s=>{if(!s||!/^\d{4}-\d{1,2}-\d{1,2}/.test(s))return null;const[a,b,c]=s.slice(0,10).split('-').map(Number);return new Date(a,b-1,c)};
+const fmt=s=>{const d=pd(s);return d?d.getFullYear()+'/'+(d.getMonth()+1)+'/'+d.getDate():'—'};
+const days=s=>{const d=pd(s);if(!d)return null;return Math.round((d-pd(today()))/864e5)};
+const addMo=(s,m)=>{const d=pd(s);if(!d||!m)return '';d.setMonth(d.getMonth()+Number(m));return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const n=v=>v===''||v==null||isNaN(Number(v))?null:Number(v);
+const lvl=d=>d==null?'none':d<0?'bad':d<=SOON?'warn':'ok';
+const rank={bad:0,warn:1,ok:2,none:3};
+const left=d=>d<0?(-d)+'日過ぎ':d===0?'今日':'あと'+d+'日';
+const who=()=>{try{return localStorage.getItem('sharyo_who')||''}catch{return ''}};
+$('who').value=who();
+$('who').onchange=e=>{try{localStorage.setItem('sharyo_who',e.target.value.trim())}catch{}};
+
+/* ---------- 通信 ---------- */
+async function api(action,payload){
+  if(API_URL.startsWith('PASTE'))throw new Error('API_URL がまだ設定されていません');
+  if(action==='getAll'){
+    for(let i=0;i<3;i++){try{const r=await fetch(API_URL+'?action=getAll&t='+Date.now(),{cache:'no-store'});const j=await r.json();if(!j.ok)throw new Error(j.error);return j.data}catch(e){if(i===2)throw e}}
+  }
+  const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action},payload))});
+  const j=await r.json();if(!j.ok)throw new Error(j.error);return j.data;
+}
+async function load(){
+  $('syncAt').textContent='読み込み中…';
+  try{const d=await api('getAll');cars=d.vehicles||[];logs=d.logs||[];loaded=true;msg('');
+    const t=new Date();$('syncAt').textContent=pad(t.getHours())+':'+pad(t.getMinutes())+' 時点';}
+  catch(e){loaded=true;msg('読み込めませんでした：'+(e.message||e)+'。電波を確認して「最新にする」を押してください。');$('syncAt').textContent=''}
+  render();if(openId&&$('dlg').open&&!$('carForm')&&!$('lf'))openCar(openId);
+}
+$('reload').onclick=load;
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!$('dlg').open)load()});
+
+/* ---------- 期限の計算 ---------- */
+function dues(c){
+  const out=[];
+  for(const[k,l]of DATES){if(pd(c[k])){const d=days(c[k]);out.push({label:l,date:c[k],d,s:lvl(d),text:fmt(c[k])+'（'+left(d)+'）'})}}
+  if(n(c.oilMo)&&pd(c.lastOilDate)){const due=addMo(c.lastOilDate,c.oilMo),d=days(due);out.push({label:'オイル交換（期間）',date:due,d,s:lvl(d),text:fmt(due)+'（'+left(d)+'）'})}
+  if(n(c.oilEvery)&&n(c.lastOilMeter)!=null&&n(c.meter)!=null){
+    const nextM=n(c.lastOilMeter)+n(c.oilEvery),rem=nextM-n(c.meter),u=c.unit==='h'?'h':'km';
+    const s=rem<0?'bad':rem<=n(c.oilEvery)*0.1?'warn':'ok';
+    out.push({label:'オイル交換（'+(u==='h'?'稼働時間':'距離')+'）',d:null,s,text:nextM.toLocaleString()+u+'で（'+(rem<0?(-rem).toLocaleString()+u+'超過':'あと'+rem.toLocaleString()+u)+'）'})}
+  if(n(c.oilEvery)&&!pd(c.lastOilDate))out.push({label:'オイル交換',d:null,s:'none',text:'前回の記録なし'});
+  return out.sort((a,b)=>rank[a.s]-rank[b.s]||(a.d??9e9)-(b.d??9e9));
+}
+const worst=c=>{const d=dues(c);return d.length?d[0].s:'none'};
+const stLabel={bad:'期限切れ',warn:'もうすぐ',ok:'OK',none:'未入力'};
+const unitOf=c=>c.unit==='h'?'h':'km';
+
+/* ---------- 画面 ---------- */
+function render(){
+  const all=cars.map(c=>({c,du:dues(c),w:worst(c)}));
+  const nb=all.filter(x=>x.w==='bad').length,nw=all.filter(x=>x.w==='warn').length;
+  $('nums').innerHTML=`<div class="num bad"><b>${nb}</b><span>期限切れ</span></div><div class="num warn"><b>${nw}</b><span>30日内</span></div><div class="num"><b>${cars.length}</b><span>登録台数</span></div>`;
+  const t=pd(today()),mons=[];
+  for(let i=0;i<12;i++){const d=new Date(t.getFullYear(),t.getMonth()+i,1);mons.push({y:d.getFullYear(),m:d.getMonth()+1,items:[]})}
+  const over=[];
+  for(const x of all)for(const u of x.du){if(!u.date)continue;const d=pd(u.date);
+    if(u.d<0){over.push({x,u});continue}
+    const mm=mons.find(o=>o.y===d.getFullYear()&&o.m===d.getMonth()+1);if(mm)mm.items.push({x,u})}
+  const tag=({x,u})=>`<span class="tag s-${u.s}" data-id="${esc(x.c.id)}">${esc(x.c.name)}｜${esc(u.label)} ${esc(fmt(u.date).slice(5))}</span>`;
+  let html='';
+  if(over.length)html+=`<div class="mon over"><h3>過ぎている<small>${over.length}件</small></h3>${over.map(tag).join('')}</div>`;
+  html+=mons.map((o,i)=>`<div class="mon${o.items.length?'':' e'}"><h3>${o.m===1||i===0?o.y+'年':''}${o.m}月<small>${o.items.length?o.items.length+'件':''}</small></h3>${o.items.sort((a,b)=>a.u.d-b.u.d).map(tag).join('')}</div>`).join('');
+  if(loaded&&!over.length&&mons.every(o=>!o.items.length))html+='<div class="mon">12か月以内の期限はまだ入っていません</div>';
+  $('board').innerHTML=loaded?html:'<div class="mon">読み込み中…</div>';
+  const ks=['すべて',...KINDS.map(k=>k.k).filter(k=>cars.some(c=>c.kind===k))];
+  $('filters').innerHTML=cars.length?ks.map(k=>`<button data-f="${esc(k)}" class="${k===filter?'on':''}">${esc(k)}</button>`).join(''):'';
+  if(!loaded){$('list').innerHTML='<div class="empty" style="grid-column:1/-1">読み込み中…</div>';return}
+  if(!cars.length){$('list').innerHTML=`<div class="empty" style="grid-column:1/-1"><p>まだ車両が登録されていません。</p><button class="pri" id="addBtn2">車両を追加</button></div>`;return}
+  const list=all.filter(x=>filter==='すべて'||x.c.kind===filter).sort((a,b)=>rank[a.w]-rank[b.w]||(a.du[0]?.d??9e9)-(b.du[0]?.d??9e9)||(n(a.c.order)??99)-(n(b.c.order)??99));
+  $('list').innerHTML=list.map(({c,du,w})=>`<div class="car" data-id="${esc(c.id)}">
+    <div class="t"><div><h3>${esc(c.name)}</h3><div class="kind">${esc(c.kind)}${c.plate?'｜'+esc(c.plate):''}${c.company?'｜'+esc(c.company):''}</div></div><span class="st s-${w}">${stLabel[w]}</span></div>
+    <div class="rows">${du.slice(0,4).map(u=>`<div><span>${esc(u.label)}</span><span class="s-${u.s}">${esc(u.text)}</span></div>`).join('')||'<div><span>期限・記録はまだありません</span></div>'}
+    ${n(c.meter)!=null?`<div><span>メーター</span><span>${n(c.meter).toLocaleString()}${unitOf(c)}（${esc(fmt(c.meterDate))}）</span></div>`:''}</div></div>`).join('');
+}
+
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-id],[data-f],#addBtn,#addBtn2');if(!t)return;
+  if(t.dataset.f){filter=t.dataset.f;render();return}
+  if(t.id==='addBtn'||t.id==='addBtn2'){editCar(null);return}
+  if(t.dataset.id&&!t.closest('dialog'))openCar(t.dataset.id);
+});
+function msg(s){const box=s?`<div class="msg">${esc(s)}</div>`:'';$('msg').innerHTML=box;if($('dlg').open&&s){const d=document.createElement('div');d.innerHTML=box;$('dlgBody').prepend(d.firstChild)}}
+function busy(form,on){form.querySelectorAll('button').forEach(b=>b.disabled=on);const p=form.querySelector('button.pri');if(p)p.textContent=on?'保存中…':(p.dataset.l||p.textContent)}
+
+const field=(id,label,val,type='text',extra='')=>`<label>${label}<input id="${id}" type="${type}" value="${esc(val??'')}" ${extra}></label>`;
+
+function editCar(id){
+  openId=id||'';
+  const c=cars.find(x=>x.id===id)||{kind:'トラック',unit:'km',oilEvery:10000,oilMo:6};
+  $('dlgBody').innerHTML=`<h2>${id?'車両を編集':'車両を追加'}</h2>
+  <form id="carForm"><div class="form">
+    ${field('f_name','呼び名（例：白の軽トラ）',c.name,'text','required')}
+    <label>種類<select id="f_kind">${KINDS.map(k=>`<option ${k.k===c.kind?'selected':''}>${k.k}</option>`).join('')}</select></label>
+    ${field('f_plate','ナンバー',c.plate)}
+    ${field('f_model','メーカー・型式',c.model)}
+    <label>所有会社<select id="f_company">${['','丹波農商','丹波土匠','丹農食品','個人','その他'].map(o=>`<option ${o===(c.company||'')?'selected':''}>${o}</option>`).join('')}</select></label>
+    <label>メーターの単位<select id="f_unit"><option value="km" ${c.unit!=='h'?'selected':''}>走行距離（km）</option><option value="h" ${c.unit==='h'?'selected':''}>アワーメーター（h）</option></select></label>
+    <fieldset><legend>期限</legend><div class="form">
+      ${DATES.map(([k,l])=>field('f_'+k,l,pd(c[k])?c[k]:'','date')).join('')}
+    </div><div class="note">無いものは空欄でOK。フォークリフト・ボブキャットは年1回の特定自主検査が必要です。</div></fieldset>
+    <fieldset><legend>エンジンオイル</legend><div class="form">
+      ${field('f_oilEvery','交換間隔（km または h）',c.oilEvery,'number','min="0"')}
+      ${field('f_oilMo','交換間隔（月）',c.oilMo,'number','min="0"')}
+      ${field('f_lastOilDate','前回交換日',pd(c.lastOilDate)?c.lastOilDate:'','date')}
+      ${field('f_lastOilMeter','前回交換時メーター',c.lastOilMeter,'number','min="0"')}
+      ${field('f_meter','今のメーター',c.meter,'number','min="0"')}
+      ${field('f_tire','タイヤ・バッテリーのメモ',c.tire)}
+    </div></fieldset>
+    <label class="wide">メモ<textarea id="f_memo" rows="2">${esc(c.memo||'')}</textarea></label>
+  </div>
+  <div class="acts">${id?'<button type="button" class="danger" id="delCar">削除</button>':''}<span class="sp"></span><button type="button" id="cancel">やめる</button><button class="pri" data-l="保存">保存</button></div></form>`;
+  if(!$('dlg').open)$('dlg').showModal();
+  $('f_kind').onchange=e=>{const K=KINDS.find(k=>k.k===e.target.value);$('f_unit').value=K.unit;$('f_oilEvery').value=K.oil;$('f_oilMo').value=K.mo};
+  $('cancel').onclick=()=>id?openCar(id):$('dlg').close();
+  if(id){let armed=false;$('delCar').onclick=async e=>{if(!armed){armed=true;e.target.textContent='本当に削除する（記録も消えます）';return}
+    busy($('carForm'),true);
+    try{await api('deleteVehicle',{id});cars=cars.filter(x=>x.id!==id);logs=logs.filter(l=>l.vid!==id);$('dlg').close();render()}
+    catch(err){busy($('carForm'),false);msg('削除できませんでした：'+(err.message||err))}}}
+  $('carForm').onsubmit=async e=>{e.preventDefault();
+    const v=k=>$('f_'+k).value.trim();
+    const data={name:v('name'),kind:v('kind'),plate:v('plate'),model:v('model'),company:v('company'),unit:v('unit'),
+      oilEvery:v('oilEvery'),oilMo:v('oilMo'),lastOilDate:v('lastOilDate'),lastOilMeter:v('lastOilMeter'),
+      meter:v('meter'),tire:v('tire'),memo:$('f_memo').value.trim()};
+    for(const[k]of DATES)data[k]=v(k);
+    if(data.meter!==''&&String(data.meter)!==String(c.meter??''))data.meterDate=today();
+    if(id)data.id=id;
+    busy(e.target,true);
+    try{const saved=await api('saveVehicle',{vehicle:data});
+      const i=cars.findIndex(x=>x.id===saved.id);if(i>=0)cars[i]=saved;else cars.push(saved);
+      render();openCar(saved.id)}
+    catch(err){busy(e.target,false);msg('保存できませんでした：'+(err.message||err)+'（入力はそのまま残っています）')}};
+}
+
+function openCar(id){
+  openId=id;
+  const c=cars.find(x=>x.id===id);if(!c){$('dlg').close();return}
+  const u=unitOf(c),du=dues(c),ls=logs.filter(l=>l.vid===id).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.at||'').localeCompare(a.at||''));
+  $('dlgBody').innerHTML=`<div style="display:flex;justify-content:space-between;gap:10px;align-items:start"><div><h2>${esc(c.name)}</h2><div class="kind">${esc(c.kind)}${c.plate?'｜'+esc(c.plate):''}${c.model?'｜'+esc(c.model):''}${c.company?'｜'+esc(c.company):''}</div></div><button id="close">閉じる</button></div>
+  <div class="rows" style="margin-top:12px">${du.map(x=>`<div><span>${esc(x.label)}</span><span class="s-${x.s}">${esc(x.text)}</span></div>`).join('')||'<div><span>期限はまだ入っていません</span></div>'}
+  ${n(c.meter)!=null?`<div><span>メーター</span><span>${n(c.meter).toLocaleString()}${u}（${esc(fmt(c.meterDate))}）</span></div>`:''}
+  ${c.tire?`<div><span>タイヤ・バッテリー</span><span>${esc(c.tire)}</span></div>`:''}${c.memo?`<div><span>メモ</span><span>${esc(c.memo)}</span></div>`:''}</div>
+  <div class="quick"><button class="pri" data-q="オイル交換">オイル交換した</button><button data-q="メーター">メーターを記録</button><button data-q="">整備を記録</button><button id="edit">車両情報を編集</button></div>
+  <div id="logForm"></div>
+  <h3 style="margin:16px 0 4px">整備の記録</h3>
+  ${ls.map(l=>`<div class="log"><b>${esc(fmt(l.date))}</b><span>${esc(l.type)}${n(l.meter)!=null?'｜'+n(l.meter).toLocaleString()+u:''}</span><span>${n(l.cost)?n(l.cost).toLocaleString()+'円':''}</span>${l.shop||l.memo||l.by?`<span class="m">${esc([l.shop,l.memo].filter(Boolean).join('｜'))}${l.by?' 記録：'+esc(l.by):''}</span>`:''}</div>`).join('')||'<p class="note">まだ記録はありません。</p>'}`;
+  if(!$('dlg').open)$('dlg').showModal();
+  $('close').onclick=()=>$('dlg').close();
+  $('edit').onclick=()=>editCar(id);
+  $('dlgBody').querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>logForm(c,b.dataset.q));
+}
+
+function logForm(c,type){
+  const u=unitOf(c),meterOnly=type==='メーター';
+  $('logForm').innerHTML=`<form id="lf" style="background:var(--card);border-radius:10px;padding:12px"><div class="form">
+    ${meterOnly?'':`<label>内容<select id="l_type">${LOGTYPES.map(t=>`<option ${t===type?'selected':''}>${t}</option>`).join('')}</select></label>`}
+    ${field('l_date','日付',today(),'date','required')}
+    ${field('l_meter','メーター（'+u+'）',c.meter,'number','min="0"'+(meterOnly?' required':''))}
+    ${meterOnly?'':field('l_cost','費用（円）','','number','min="0"')+field('l_shop','お店・作業した人','')+`<label id="l_nextWrap" hidden>次の満了日<input id="l_next" type="date"></label><label class="wide">メモ<input id="l_memo"></label>`}
+  </div><div class="acts" style="position:static"><span class="sp"></span><button type="button" id="lcancel">やめる</button><button class="pri" data-l="記録する">記録する</button></div></form>`;
+  const syncNext=()=>{const t=$('l_type')?.value;if($('l_nextWrap'))$('l_nextWrap').hidden=!(t==='車検'||t==='特定自主検査')};
+  if($('l_type'))$('l_type').onchange=syncNext;syncNext();
+  $('lcancel').onclick=()=>$('logForm').innerHTML='';
+  $('lf').onsubmit=async e=>{e.preventDefault();
+    const date=$('l_date').value,meter=$('l_meter').value;
+    const up={};
+    if(meter!==''&&(n(c.meter)==null||Number(meter)>=n(c.meter))){up.meter=meter;up.meterDate=date}
+    busy(e.target,true);
+    try{
+      if(meterOnly){
+        if(Object.keys(up).length){up.id=c.id;const v=await api('saveVehicle',{vehicle:up});Object.assign(c,v)}
+      }else{
+        const t=$('l_type').value;
+        if(t==='オイル交換'){up.lastOilDate=date;up.lastOilMeter=meter}
+        const nx=$('l_next')?.value;if(nx&&t==='車検')up.shaken=nx;if(nx&&t==='特定自主検査')up.jishu=nx;
+        const r=await api('addLog',{log:{vid:c.id,vname:c.name,type:t,date,meter,cost:$('l_cost').value,shop:$('l_shop').value.trim(),memo:$('l_memo').value.trim(),by:$('who').value.trim()},vehicleUpdate:Object.keys(up).length?up:null});
+        logs.push(r.log);if(r.vehicle)Object.assign(c,r.vehicle);
+      }
+      render();openCar(c.id);
+    }catch(err){busy(e.target,false);msg('記録できませんでした：'+(err.message||err)+'（入力はそのまま残っています）')}
+  };
+}
+$('dlg').addEventListener('close',()=>{openId=''});
+
+render();load();
+}
+</script>
+</body>
+</html>
