@@ -12,7 +12,8 @@
 ## 2. ウェブアプリとしてデプロイ
 1. デプロイ > 新しいデプロイ > 種類「ウェブアプリ」
 2. 次のユーザーとして実行：自分／アクセスできるユーザー：全員
-3. 出てきた URL（https://script.google.com/macros/s/…/exec）を Claude に渡す → `sharyo.html` の `API_URL` に入れて公開
+3. URL：https://script.google.com/macros/s/AKfycbwxCxAOVjYxNf8iB6h3mfNyaCnouRLsliWzK4TdaZoMSmZLmrfIUyXAoRpAzJFUdOti/exec （2026-12-10 デプロイ v1。`sharyo.html` の `API_URL` に設定済み）
+- スプレッドシート：https://docs.google.com/spreadsheets/d/1hlDZSfT2CdDanSH0Rrk6lT7NgTDilDSgv-iyq9aNNRg/edit （Apps Script「車両整備台帳API」）
 
 ## 3. 使う人に送る
 - 上の公開URLを送り、スマホの「ホーム画面に追加」で使う
