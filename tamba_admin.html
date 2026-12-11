@@ -805,6 +805,8 @@ function renderStats(){
 
 function initMonthSelects(){
   const months=new Set([localDate().slice(0,7)]);
+  // データがない月も選べるように、今月から12か月前までは常に出す（前月分の請求や、入れ忘れの実績の修正のため）
+  {const t=new Date();for(let k=1;k<=12;k++){const d=new Date(t.getFullYear(),t.getMonth()-k,1);months.add(`${d.getFullYear()}-${pad(d.getMonth()+1)}`);}}
   S.orders.forEach(o=>{const m=ymOf(o.date);if(m)months.add(m);});
   S.records.forEach(r=>{const m=ymOf(r.date);if(m)months.add(m);});
   const sorted=[...months].sort().reverse();
