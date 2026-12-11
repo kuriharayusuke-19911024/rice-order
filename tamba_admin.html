@@ -874,6 +874,7 @@ function openOrderModal(i){
   if(st==='未確認') btns.push({label:'✅ 確認する',cls:'btn-green',fn:()=>{closeModal();confirmOrder(i);}});
   if(['未確認','確認済'].includes(st)) btns.push({label:'🚜 散布実績を記録',fn:()=>{closeModal();recordFromOrder(i);}});
   btns.push({label:'➕ 圃場を追加',cls:'btn-outline',fn:()=>{closeModal();openAddFieldsModal(i);}});
+  btns.push({label:'✏️ 圃場を編集',cls:'btn-outline',fn:()=>{closeModal();openEditFieldsModal(i);}});
   btns.push({label:'📍 地図ピンを設定',cls:'btn-outline',fn:()=>{closeModal();openPinModal(i);}});
   btns.push({label:'見積書',cls:'btn-outline',fn:()=>printEstimate(i)});
   if(st==='キャンセル') btns.push({label:'↩ キャンセルを取り消す',cls:'btn-outline',fn:()=>{closeModal();post('setOrderStatus',{key:o.key,status:'未確認'});}});
@@ -915,6 +916,38 @@ async function submitAddFields(i){
   closeModal();
   await post('addFields',{key:o.key,fields});
   showToast('✅ 圃場を追加しました');
+}
+
+// ===== 既存の発注の圃場を編集 =====
+function openEditFieldsModal(i){
+  const o=S.orders[i];if(!o)return;
+  const rows=o.fields.map((f,k)=>{
+    const svcList=SVC_OPTS.includes(f.service)||!f.service?SVC_OPTS:[...SVC_OPTS,f.service];
+    return `<div class="ef-row" data-idx="${k}" style="padding:8px;background:#fdfaf5;border-radius:6px;margin-bottom:6px;">
+      <div style="font-size:0.78rem;font-weight:600;margin-bottom:4px;">${k+1}. ${esc(f.name)}</div>
+      <div style="display:grid;grid-template-columns:2fr 80px 80px;gap:6px;margin-bottom:6px;">
+        <input type="text" class="ef-name" value="${esc(f.name)}" placeholder="圃場名">
+        <input type="number" class="ef-qty" value="${f.qty}" min="0" step="0.1" title="数量(t)" placeholder="t">
+        <input type="number" class="ef-area" value="${esc(f.area||'')}" min="0" step="0.1" title="面積" placeholder="面積">
+      </div>
+      <div style="display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center;">
+        <select class="ef-svc">${optionList(svcList,f.service||SVC_OPTS[0])}</select>
+        <label style="font-size:0.78rem;color:#b3261e;white-space:nowrap;"><input type="checkbox" class="ef-del"> 削除</label>
+      </div></div>`;}).join('');
+  openModal(`${o.name}様　圃場を編集`,
+    `<p style="font-size:0.82rem;margin-bottom:8px;">圃場ごとに「圃場名／数量(t)／面積」と作業形態を直せます。間違った圃場は「削除」にチェック（全部は削除できません）。</p>${rows}`,
+    [{label:'💾 保存',cls:'btn-green',fn:()=>submitEditFields(i)}]);
+}
+async function submitEditFields(i){
+  const o=S.orders[i];if(!o)return;
+  const fields=[...document.querySelectorAll('.ef-row')].map(r=>({idx:+r.dataset.idx,name:r.querySelector('.ef-name').value.trim(),
+    qty:r.querySelector('.ef-qty').value,area:r.querySelector('.ef-area').value,service:r.querySelector('.ef-svc').value,del:r.querySelector('.ef-del').checked}));
+  const dels=fields.filter(f=>f.del).length;
+  if(dels>=fields.length){showToast('⚠️ 圃場を全部は削除できません');return;}
+  if(!confirm(`${o.name}様の圃場を保存します。${dels?`\n⚠️ ${dels}か所は削除されます（元に戻せません）。`:''}\nよろしいですか？`))return;
+  closeModal();
+  await post('updateFields',{key:o.key,fields});
+  showToast('✅ 圃場を更新しました');
 }
 
 function confirmOrder(i){

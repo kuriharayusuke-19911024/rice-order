@@ -175,6 +175,7 @@ function doPost(e) {
         case 'saveSettings':    return saveSettings_(data);
         case 'savePins':        return savePins_(data);
         case 'addFields':       return addFields_(data);
+        case 'updateFields':    return updateFields_(data);
       }
       return { result: 'error', message: '不明なアクション: ' + action };
     });
@@ -282,6 +283,80 @@ function addFields_(d) {
   sh.getRange(start, 1, rows.length, 1).setNumberFormat('@');
   sh.getRange(start, 1, rows.length, rows[0].length).setValues(rows);
   return { result: 'ok', added: rows.length, total: total };
+}
+
+// ══════════════════════════════════════
+// 既存の発注の圃場を編集（数量・面積・作業形態・圃場名・削除）
+// d.key = "受付日時|氏名", d.fields = [{idx, name, qty, area, service, del}]
+//   idx = その発注内での圃場の順番（0から）。del=true の圃場は行ごと削除する
+// ══════════════════════════════════════
+function updateFields_(d) {
+  var sh = ss_().getSheetByName(SHEET_ORDERS);
+  if (!sh) return { result: 'error', message: '発注一覧シートが見つかりません' };
+  var edits = d.fields || [];
+  var values = sh.getDataRange().getDisplayValues();
+  var rowIdx = [];
+  for (var i = 1; i < values.length; i++) {
+    if (values[i][0] + '|' + values[i][1] === d.key) rowIdx.push(i);
+  }
+  if (!rowIdx.length) return { result: 'error', message: '該当する発注が見つかりません' };
+  var delCount = edits.filter(function (e) { return e.del; }).length;
+  if (delCount >= rowIdx.length) return { result: 'error', message: '圃場を全部は削除できません（キャンセルにしてください）' };
+
+  // ピン情報（R列）: "圃場名: 住所(lat,lng)／..." を分解
+  var pinText = String(values[rowIdx[0]][17] || '');
+  var pins = pinText ? pinText.split('／').map(function (p) { return p.trim(); }) : [];
+  var pinsChanged = false;
+
+  // 1) 値の更新
+  edits.forEach(function (e) {
+    var i = rowIdx[e.idx];
+    if (i === undefined || e.del) return;
+    var row = i + 1;
+    if (e.qty !== undefined && e.qty !== '') sh.getRange(row, 8).setValue(parseFloat(e.qty) || 0);   // H 数量
+    if (e.area !== undefined) sh.getRange(row, 9).setValue(e.area === '' ? '' : (parseFloat(e.area) || 0)); // I 面積
+    if (e.service) sh.getRange(row, 15).setValue(e.service);                                            // O 作業形態
+    if (e.name !== undefined && String(e.name).trim() !== '') {
+      var oldAddr = String(values[i][18] || '');
+      var pi = -1;
+      for (var k = 0; k < pins.length; k++) {
+        var body = pins[k];
+        var c = body.indexOf(': ');
+        var addr = (c >= 0 ? body.slice(c + 2) : body).replace(/\((-?[\d.]+),\s*(-?[\d.]+)\)\s*$/, '').trim();
+        if (addr === oldAddr) { pi = k; break; }
+      }
+      if (pi >= 0) {
+        var b = pins[pi], cc = b.indexOf(': ');
+        pins[pi] = String(e.name).trim() + ': ' + (cc >= 0 ? b.slice(cc + 2) : b);
+        pinsChanged = true;
+      } else {
+        sh.getRange(row, 19).setValue(String(e.name).trim());                                           // S 住所
+      }
+    }
+  });
+  if (pinsChanged) {
+    var newPins = pins.join(' ／ ');
+    rowIdx.forEach(function (i) { sh.getRange(i + 1, 18).setValue(newPins); });
+  }
+
+  // 2) 削除（下の行から）
+  var delRows = [];
+  edits.forEach(function (e) { if (e.del && rowIdx[e.idx] !== undefined) delRows.push(rowIdx[e.idx] + 1); });
+  delRows.sort(function (a, b) { return b - a; }).forEach(function (r) { sh.deleteRow(r); });
+
+  // 3) 圃場No・圃場数・合計数量をそろえる
+  var fresh = sh.getDataRange().getDisplayValues();
+  var rows = [];
+  for (var j = 1; j < fresh.length; j++) { if (fresh[j][0] + '|' + fresh[j][1] === d.key) rows.push(j); }
+  var total = 0;
+  rows.forEach(function (j) { total += parseFloat(fresh[j][7]) || 0; });
+  total = Math.round(total * 100) / 100;
+  rows.forEach(function (j, n) {
+    sh.getRange(j + 1, 5).setValue(n + 1);
+    sh.getRange(j + 1, 6).setValue(rows.length);
+    sh.getRange(j + 1, 20).setValue(total);
+  });
+  return { result: 'ok', fields: rows.length, deleted: delRows.length, total: total };
 }
 
 // ══════════════════════════════════════
