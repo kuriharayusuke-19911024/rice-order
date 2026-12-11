@@ -994,6 +994,19 @@ function stepArea(id, delta) {
   const input = card.querySelector('.area-input');
   const cur = parseFloat(input.value) || 0;
   input.value = Math.max(0, Math.round((cur + delta) * 10) / 10);
+  syncQtyFromArea(id);
+}
+
+// 面積から数量を自動計算（10aあたり1.5t。最低1.5t。数量欄は手で直せる）
+function syncQtyFromArea(id) {
+  const card = document.getElementById(`fc-${id}`);
+  if (!card) return;
+  const area = parseFloat(card.querySelector('.area-input').value) || 0;
+  if (area <= 0) return;
+  const qty = Math.max(1.5, Math.round(area / 10 * 1.5 * 10) / 10);
+  card.querySelector('.qty-input').value = qty;
+  updateTotal();
+  updatePriceHint(id);
 }
 
 // 面積を0.5a単位に丸める（手入力時）
@@ -1004,6 +1017,7 @@ function roundArea(id) {
   if (!input.value) return;
   const v = parseFloat(input.value) || 0;
   input.value = Math.round(v / 0.5) * 0.5;
+  syncQtyFromArea(id);
 }
 
 // 1トン単価のヒント表示
