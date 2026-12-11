@@ -172,6 +172,8 @@ textarea{resize:vertical;min-height:60px;}
   max-height:85vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,0.3);
   transform:scale(0.95);transition:transform 0.2s;}
 .modal-overlay.show .modal-box{transform:scale(1);}
+/* 圃場が多くて縦に長いときも、ボタンを画面下に固定して常に見えるようにする */
+#modalButtons{position:sticky;bottom:-26px;background:#fff;padding:12px 0 26px;margin:12px 0 -26px !important;border-top:1px solid #eee;z-index:2;}
 .modal-title{font-family:'Noto Serif JP',serif;font-size:1.02rem;font-weight:700;color:var(--soil);margin-bottom:18px;}
 
 /* トースト */
