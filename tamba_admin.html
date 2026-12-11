@@ -1307,8 +1307,11 @@ function printEstimate(i){
     return {desc:`牛ふん堆肥 ${f.service}（${f.name}）`,qty:f.qty,unit:'t',price:p,amount:Math.floor(f.qty*p)};});
   const small=o.totalQty>0&&o.totalQty<MIN_LOT;
   if(small){const base=lines.reduce((s,l)=>s+l.amount,0);lines.push({desc:`少量割増（合計${MIN_LOT}t未満 +20%）`,qty:1,unit:'式',price:Math.floor(base*0.2/10)*10,amount:Math.floor(base*0.2/10)*10});}
+  // 珪カル資材（お客さん用フォームと同じ決まり：50kg=1,000円、100kg=2,000円。発注ごとに1回）
+  const kp=o.keical==='50kg'?1000:o.keical==='100kg'?2000:0;
+  if(kp>0)lines.push({desc:`珪カル資材（${o.keical}）`,qty:1,unit:'式',price:kp,amount:kp});
   printDoc({type:'見積書',number:'',date:localDate(),customer:o.name,period:'',lines,
-    memo:`散布希望：${o.dateFrom}〜${o.dateTo}\n※距離・朝来市の割増、珪カル資材は含みません。確定金額は散布後にご請求します。`});
+    memo:`散布希望：${o.dateFrom}〜${o.dateTo}\n※距離・朝来市の割増${kp>0?'':'、珪カル資材'}は含みません。確定金額は散布後にご請求します。`});
 }
 
 // 印刷（単価は税込。消費税は内税で表示）
