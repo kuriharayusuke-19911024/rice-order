@@ -542,6 +542,21 @@ textarea{resize:vertical;min-height:60px;}
 </div>
 
 <!-- ピン設定モーダル -->
+<div class="pin-modal-overlay" id="pickMapModal" style="z-index:800;">
+  <div class="pin-modal-box">
+    <div class="pin-modal-header">
+      <span style="font-size:1.3rem;">📍</span>
+      <div class="pin-modal-title" id="pickMapTitle">地図で位置を指定</div>
+      <div class="pin-modal-hint">地図をタップして位置を決め、「この位置にする」を押してください</div>
+      <button class="pin-modal-close" onclick="closePickMap()">✕ 閉じる</button>
+    </div>
+    <div id="pickMap" style="flex:1;width:100%;min-height:200px;"></div>
+    <div class="pin-status-bar">
+      <span id="pickMapStatus">地図をタップしてください</span>
+      <button class="btn btn-primary btn-sm" onclick="confirmPickMap()" id="pickMapOk" style="margin-left:auto;" disabled>📍 この位置にする</button>
+    </div>
+  </div>
+</div>
 <div class="pin-modal-overlay" id="pinSetModal">
   <div class="pin-modal-box">
     <div class="pin-modal-header">
@@ -888,31 +903,80 @@ function openOrderModal(i){
 }
 
 // ===== 既存の発注に圃場を追加 =====
-let afSeq=0;
+let afSeq=0,pickMapInstance=null,pickMarker=null,pickRowId=null,pickLatLng=null;
 function openAddFieldsModal(i){
-  const o=S.orders[i];if(!o)return;
+  const o=S.orders[i];if(!o)return;window._afKey=o.key;
   openModal(`${o.name}様　圃場を追加`,
-    `<p style="font-size:0.82rem;margin-bottom:8px;">${esc(o.name)}様の発注に圃場を追加します（現在${o.fields.length}か所）。</p>
+    `<p style="font-size:0.82rem;margin-bottom:8px;">${esc(o.name)}様の発注に圃場を追加します（現在${o.fields.length}か所）。面積(a)を入れると数量は「10aあたり1.5t」で自動計算されます（数量は手でも直せます）。位置は📍から地図をタップして指定できます。</p>
      <div id="afRows"></div>
      <button class="btn btn-outline btn-sm" type="button" onclick="addAfRow()">＋ 圃場を追加</button>`,
     [{label:'💾 追加して保存',cls:'btn-green',fn:()=>submitAddFields(i)}]);
   addAfRow();
 }
 function addAfRow(){
-  if(document.querySelectorAll('#afRows .rec-row').length>=50){showToast('一度に追加できるのは50か所までです');return;}
-  const id=++afSeq;const row=document.createElement('div');row.className='rec-row';row.id='af-'+id;
-  row.style.gridTemplateColumns='2fr 80px 1.4fr auto';
-  row.innerHTML=`<input type="text" class="af-name" placeholder="圃場名・住所">
-    <input type="number" class="af-qty" placeholder="t" min="0" step="0.5">
-    <select class="af-svc">${optionList(SVC_OPTS,SVC_OPTS[0])}</select>
-    <button class="btn btn-danger btn-sm" onclick="document.getElementById('af-${id}').remove()">✕</button>`;
+  if(document.querySelectorAll('#afRows .af-card').length>=50){showToast('一度に追加できるのは50か所までです');return;}
+  const id=++afSeq;const row=document.createElement('div');row.className='af-card';row.id='af-'+id;
+  row.style.cssText='padding:8px;background:#fdfaf5;border-radius:6px;margin-bottom:6px;';
+  row.innerHTML=`<input type="text" class="af-name" placeholder="圃場名・住所" style="width:100%;margin-bottom:6px;">
+    <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin-bottom:6px;align-items:center;">
+      <input type="number" class="af-qty" placeholder="数量(t)" min="0" step="0.1" title="数量(t)">
+      <input type="number" class="af-area" placeholder="面積(a)" min="0" step="0.1" title="面積(a)" onchange="afCalc(${id})">
+      <button type="button" class="btn btn-outline btn-sm af-pinbtn" onclick="openPickMap(${id})">📍 位置</button>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center;">
+      <select class="af-svc">${optionList(SVC_OPTS,SVC_OPTS[0])}</select>
+      <button class="btn btn-danger btn-sm" type="button" onclick="document.getElementById('af-${id}').remove()">✕</button>
+    </div>`;
   document.getElementById('afRows').appendChild(row);
 }
+function afCalc(id){
+  const r=document.getElementById('af-'+id);if(!r)return;
+  const a=parseFloat(r.querySelector('.af-area').value)||0;
+  if(a>0)r.querySelector('.af-qty').value=Math.round(a/10*1.5*10)/10;
+}
+// 位置を地図で指定
+function openPickMap(id){
+  pickRowId=id;pickLatLng=null;
+  const r=document.getElementById('af-'+id);
+  const nm=r?r.querySelector('.af-name').value.trim():'';
+  document.getElementById('pickMapTitle').textContent=`📍 ${nm||'この圃場'}の位置`;
+  document.getElementById('pickMapStatus').textContent='地図をタップしてください';
+  document.getElementById('pickMapOk').disabled=true;
+  document.getElementById('pickMapModal').classList.add('show');
+  const init=()=>{
+    pickMapInstance=new google.maps.Map(document.getElementById('pickMap'),{center:{lat:35.2178,lng:135.0456},zoom:12,mapTypeId:'hybrid',
+      gestureHandling:'greedy',mapTypeControl:false,streetViewControl:false});
+    pickMarker=null;
+    const set=(lat,lng)=>{pickLatLng={lat,lng};
+      if(pickMarker)pickMarker.setMap(null);
+      pickMarker=new google.maps.Marker({position:{lat,lng},map:pickMapInstance});
+      document.getElementById('pickMapStatus').textContent=`📍 ${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+      document.getElementById('pickMapOk').disabled=false;};
+    pickMapInstance.addListener('click',e=>set(e.latLng.lat(),e.latLng.lng()));
+    // 既存の圃場のピンを参考に表示し、その範囲に寄せる
+    const o=S.orders.find(x=>x.key===window._afKey);
+    if(o){const b=new google.maps.LatLngBounds();let n=0;
+      o.fields.forEach(f=>{if(f.lat&&f.lng){new google.maps.Marker({position:{lat:f.lat,lng:f.lng},map:pickMapInstance,opacity:0.6,title:f.name});b.extend({lat:f.lat,lng:f.lng});n++;}});
+      if(n){pickMapInstance.fitBounds(b);if(n===1)pickMapInstance.setZoom(16);}}
+    const cur=r&&r.dataset.lat;
+    if(cur)set(parseFloat(r.dataset.lat),parseFloat(r.dataset.lng));
+  };
+  if(!window.google){const s=document.createElement('script');s.src=`https://maps.googleapis.com/maps/api/js?key=${MAPS_API_KEY}&language=ja`;
+    s.onload=init;document.head.appendChild(s);}else setTimeout(init,100);
+}
+function confirmPickMap(){
+  const r=document.getElementById('af-'+pickRowId);
+  if(r&&pickLatLng){r.dataset.lat=pickLatLng.lat;r.dataset.lng=pickLatLng.lng;
+    const b=r.querySelector('.af-pinbtn');b.textContent='✅ 位置あり';}
+  closePickMap();
+}
+function closePickMap(){document.getElementById('pickMapModal').classList.remove('show');}
 async function submitAddFields(i){
   const o=S.orders[i];if(!o)return;
-  const fields=[...document.querySelectorAll('#afRows .rec-row')].map(r=>({name:r.querySelector('.af-name').value.trim(),
-    qty:r.querySelector('.af-qty').value,service:r.querySelector('.af-svc').value})).filter(f=>num(f.qty)>0);
-  if(!fields.length){showToast('⚠️ 圃場と数量を入力してください');return;}
+  const fields=[...document.querySelectorAll('#afRows .af-card')].map(r=>({name:r.querySelector('.af-name').value.trim(),
+    qty:r.querySelector('.af-qty').value,area:r.querySelector('.af-area').value,service:r.querySelector('.af-svc').value,
+    lat:r.dataset.lat||'',lng:r.dataset.lng||''})).filter(f=>num(f.qty)>0);
+  if(!fields.length){showToast('⚠️ 圃場と数量（または面積）を入力してください');return;}
   const add=fields.reduce((s,f)=>s+num(f.qty),0);
   if(!confirm(`${o.name}様の発注に${fields.length}圃場（${add.toFixed(1)}t）を追加しますか？`))return;
   closeModal();

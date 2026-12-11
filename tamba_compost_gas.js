@@ -268,17 +268,26 @@ function addFields_(d) {
     sh.getRange(i + 1, 20).setValue(total);
   });
   // 新しい行（受付日時は文字列のまま入れ、キーがずれないようにする）
+  var pinParts = [];
   var rows = add.map(function (f, k) {
     var r = base.slice();
     r[4] = existing + k + 1;          // E 圃場No
     r[5] = newCount;                  // F 圃場数
     r[7] = parseFloat(f.qty) || 0;    // H 数量
-    r[8] = '';                        // I 面積
+    r[8] = (f.area !== undefined && f.area !== '') ? (parseFloat(f.area) || '') : '';  // I 面積
     r[14] = f.service || base[14];    // O 作業形態
     r[18] = f.name || ('圃場' + (existing + k + 1)); // S 住所
+    if (f.lat && f.lng) {             // R ピン情報（地図で指定した位置）
+      pinParts.push(r[18] + ': ' + r[18] + '(' + parseFloat(f.lat).toFixed(6) + ',' + parseFloat(f.lng).toFixed(6) + ')');
+    }
     r[19] = total;                    // T 合計数量
     return r;
   });
+  // ピン情報は同じ発注の全行（既存＋新規）にそろえて書く
+  var pinText = String(base[17] || '');
+  if (pinParts.length) pinText = (pinText ? pinText + '／' : '') + pinParts.join('／');
+  rows.forEach(function (r) { r[17] = pinText; });
+  if (pinParts.length) rowIdx.forEach(function (i) { sh.getRange(i + 1, 18).setValue(pinText); });
   var start = sh.getLastRow() + 1;
   sh.getRange(start, 1, rows.length, 1).setNumberFormat('@');
   sh.getRange(start, 1, rows.length, rows[0].length).setValues(rows);
