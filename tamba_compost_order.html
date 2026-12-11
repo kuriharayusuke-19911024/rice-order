@@ -929,7 +929,7 @@ function addField() {
             onmouseenter="this.style.background='#ecdfc8'" onmouseleave="this.style.background='#f5f0e8'">−</button>
           <input class="area-input" type="number" placeholder="0" min="0" step="0.5"
             style="flex:1;text-align:center;border:none;font-size:1rem;font-weight:700;color:var(--soil);background:transparent;outline:none;padding:8px 4px;"
-            oninput="roundArea(${id})">
+            onchange="roundArea(${id})">
           <button type="button" onclick="stepArea(${id},0.5)"
             style="width:36px;height:40px;border:none;background:#f5f0e8;color:var(--soil);font-size:1.2rem;font-weight:700;cursor:pointer;flex-shrink:0;transition:background 0.1s;"
             onmouseenter="this.style.background='#ecdfc8'" onmouseleave="this.style.background='#f5f0e8'">＋</button>
