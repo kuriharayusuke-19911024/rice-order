@@ -174,6 +174,7 @@ function doPost(e) {
         case 'stockMove':       return stockMove_(data);
         case 'saveSettings':    return saveSettings_(data);
         case 'savePins':        return savePins_(data);
+        case 'addFields':       return addFields_(data);
       }
       return { result: 'error', message: '不明なアクション: ' + action };
     });
@@ -236,6 +237,51 @@ function savePins_(d) {
     }
   }
   return updated > 0 ? { result: 'ok', updated: updated } : { result: 'error', message: '該当する発注が見つかりません' };
+}
+
+// ══════════════════════════════════════
+// 既存の発注に圃場を追加（発注一覧に1圃場=1行で追記し、圃場数・合計数量を全行そろえて更新）
+// d.key = "受付日時|氏名", d.fields = [{name, qty, service}]
+// ══════════════════════════════════════
+function addFields_(d) {
+  var sh = ss_().getSheetByName(SHEET_ORDERS);
+  if (!sh) return { result: 'error', message: '発注一覧シートが見つかりません' };
+  var add = (d.fields || []).filter(function (f) { return parseFloat(f.qty) > 0; });
+  if (!add.length) return { result: 'error', message: '追加する圃場がありません' };
+  var values = sh.getDataRange().getDisplayValues();
+  var rowIdx = [];
+  for (var i = 1; i < values.length; i++) {
+    if (values[i][0] + '|' + values[i][1] === d.key) rowIdx.push(i);
+  }
+  if (!rowIdx.length) return { result: 'error', message: '該当する発注が見つかりません' };
+  var base = values[rowIdx[0]];
+  var existing = rowIdx.length;
+  var newCount = existing + add.length;
+  var total = 0;
+  rowIdx.forEach(function (i) { total += parseFloat(values[i][7]) || 0; });
+  add.forEach(function (f) { total += parseFloat(f.qty) || 0; });
+  total = Math.round(total * 100) / 100;
+  // 既存行の「圃場数」「合計数量」をそろえる
+  rowIdx.forEach(function (i) {
+    sh.getRange(i + 1, 6).setValue(newCount);
+    sh.getRange(i + 1, 20).setValue(total);
+  });
+  // 新しい行（受付日時は文字列のまま入れ、キーがずれないようにする）
+  var rows = add.map(function (f, k) {
+    var r = base.slice();
+    r[4] = existing + k + 1;          // E 圃場No
+    r[5] = newCount;                  // F 圃場数
+    r[7] = parseFloat(f.qty) || 0;    // H 数量
+    r[8] = '';                        // I 面積
+    r[14] = f.service || base[14];    // O 作業形態
+    r[18] = f.name || ('圃場' + (existing + k + 1)); // S 住所
+    r[19] = total;                    // T 合計数量
+    return r;
+  });
+  var start = sh.getLastRow() + 1;
+  sh.getRange(start, 1, rows.length, 1).setNumberFormat('@');
+  sh.getRange(start, 1, rows.length, rows[0].length).setValues(rows);
+  return { result: 'ok', added: rows.length, total: total };
 }
 
 // ══════════════════════════════════════

@@ -873,6 +873,7 @@ function openOrderModal(i){
   const btns=[];
   if(st==='未確認') btns.push({label:'✅ 確認する',cls:'btn-green',fn:()=>{closeModal();confirmOrder(i);}});
   if(['未確認','確認済'].includes(st)) btns.push({label:'🚜 散布実績を記録',fn:()=>{closeModal();recordFromOrder(i);}});
+  btns.push({label:'➕ 圃場を追加',cls:'btn-outline',fn:()=>{closeModal();openAddFieldsModal(i);}});
   btns.push({label:'📍 地図ピンを設定',cls:'btn-outline',fn:()=>{closeModal();openPinModal(i);}});
   btns.push({label:'見積書',cls:'btn-outline',fn:()=>printEstimate(i)});
   if(st==='キャンセル') btns.push({label:'↩ キャンセルを取り消す',cls:'btn-outline',fn:()=>{closeModal();post('setOrderStatus',{key:o.key,status:'未確認'});}});
@@ -881,6 +882,39 @@ function openOrderModal(i){
     closeModal();post('setOrderStatus',{key:o.key,status:'キャンセル',shipBase:orderBase(o)});}});
   if(st==='散布済') btns.push({label:'「確認済」に戻す',cls:'btn-outline',fn:()=>{closeModal();post('setOrderStatus',{key:o.key,status:'確認済',shipBase:orderBase(o)});}});
   openModal(`${o.name}様 の発注`,html,btns);
+}
+
+// ===== 既存の発注に圃場を追加 =====
+let afSeq=0;
+function openAddFieldsModal(i){
+  const o=S.orders[i];if(!o)return;
+  openModal(`${o.name}様　圃場を追加`,
+    `<p style="font-size:0.82rem;margin-bottom:8px;">${esc(o.name)}様の発注に圃場を追加します（現在${o.fields.length}か所）。</p>
+     <div id="afRows"></div>
+     <button class="btn btn-outline btn-sm" type="button" onclick="addAfRow()">＋ 圃場を追加</button>`,
+    [{label:'💾 追加して保存',cls:'btn-green',fn:()=>submitAddFields(i)}]);
+  addAfRow();
+}
+function addAfRow(){
+  if(document.querySelectorAll('#afRows .rec-row').length>=50){showToast('一度に追加できるのは50か所までです');return;}
+  const id=++afSeq;const row=document.createElement('div');row.className='rec-row';row.id='af-'+id;
+  row.style.gridTemplateColumns='2fr 80px 1.4fr auto';
+  row.innerHTML=`<input type="text" class="af-name" placeholder="圃場名・住所">
+    <input type="number" class="af-qty" placeholder="t" min="0" step="0.5">
+    <select class="af-svc">${optionList(SVC_OPTS,SVC_OPTS[0])}</select>
+    <button class="btn btn-danger btn-sm" onclick="document.getElementById('af-${id}').remove()">✕</button>`;
+  document.getElementById('afRows').appendChild(row);
+}
+async function submitAddFields(i){
+  const o=S.orders[i];if(!o)return;
+  const fields=[...document.querySelectorAll('#afRows .rec-row')].map(r=>({name:r.querySelector('.af-name').value.trim(),
+    qty:r.querySelector('.af-qty').value,service:r.querySelector('.af-svc').value})).filter(f=>num(f.qty)>0);
+  if(!fields.length){showToast('⚠️ 圃場と数量を入力してください');return;}
+  const add=fields.reduce((s,f)=>s+num(f.qty),0);
+  if(!confirm(`${o.name}様の発注に${fields.length}圃場（${add.toFixed(1)}t）を追加しますか？`))return;
+  closeModal();
+  await post('addFields',{key:o.key,fields});
+  showToast('✅ 圃場を追加しました');
 }
 
 function confirmOrder(i){
@@ -1327,7 +1361,7 @@ function saveLocations(){
 // ===== 代行入力 =====
 let proxySeq=0;
 function addProxyField(preset={}){
-  if(document.querySelectorAll('#proxyFieldRows .rec-row').length>=10){showToast('最大10か所');return;}
+  if(document.querySelectorAll('#proxyFieldRows .rec-row').length>=30){showToast('最大30か所');return;}
   const id=++proxySeq;const row=document.createElement('div');row.className='rec-row';row.id='pf-'+id;
   row.style.gridTemplateColumns='2fr 80px 1.4fr auto';
   row.innerHTML=`<input type="text" class="pf-name" placeholder="圃場名・住所" value="${esc(preset.name||'')}">

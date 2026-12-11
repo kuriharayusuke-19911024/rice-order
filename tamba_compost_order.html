@@ -422,7 +422,7 @@ textarea { resize: vertical; min-height: 72px; }
 <!-- STEP 2: 圃場・散布計画 -->
 <div class="step-panel" data-step="1">
 <div class="section">
-  <div class="section-title"><span class="num">2</span> 圃場ごとの散布計画（最大10か所）</div>
+  <div class="section-title"><span class="num">2</span> 圃場ごとの散布計画（最大30か所）</div>
   <p style="font-size:0.78rem;color:var(--text-mid);margin-bottom:16px;">
     圃場ごとに数量・作業形態を入力し、住所を入力すると地図に自動でピンが立ちます。
   </p>
@@ -868,7 +868,7 @@ function onAddressInput(id) {
 
 // ===== 圃場カード =====
 function addField() {
-  if (fieldIds.length >= 10) { showToast('⚠️ 圃場は最大10か所までです'); return; }
+  if (fieldIds.length >= 30) { showToast('⚠️ 圃場は最大30か所までです'); return; }
   const id = ++fieldSeq;
   fieldIds.push(id);
   const orderNum = fieldIds.length;
@@ -956,7 +956,7 @@ function addField() {
   `;
 
   document.getElementById('fieldCards').appendChild(card);
-  if (fieldIds.length >= 10) document.getElementById('addFieldBtn').style.opacity = '0.45';
+  if (fieldIds.length >= 30) document.getElementById('addFieldBtn').style.opacity = '0.45';
   updateTotal();
   updatePriceHint(id);
 }
