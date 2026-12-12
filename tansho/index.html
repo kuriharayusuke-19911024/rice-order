@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>丹匠グループ 業務アプリ</title>
+<style>
+  :root{--bg:#f6f3ee;--card:#fff;--ink:#2b2620;--sub:#7a6f62;--line:#e6ded2;--accent:#5b7a3a}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.6}
+  header{padding:28px 20px 8px;max-width:880px;margin:0 auto}
+  h1{font-size:22px;margin:0}
+  header p{margin:4px 0 0;color:var(--sub);font-size:13.5px}
+  main{max-width:880px;margin:0 auto;padding:12px 20px 40px}
+  h2{font-size:14px;color:var(--sub);font-weight:600;margin:22px 0 10px;letter-spacing:.04em}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+  a.card{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;text-decoration:none;color:inherit;transition:border-color .15s,transform .15s}
+  a.card:hover{border-color:var(--accent);transform:translateY(-1px)}
+  a.card.off{opacity:.55;pointer-events:none}
+  .ic{font-size:26px;line-height:1}
+  .t{font-weight:700;font-size:15px}
+  .d{font-size:12.5px;color:var(--sub);margin-top:2px}
+  .co{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:999px;padding:0 8px;margin-top:6px;color:var(--sub)}
+  footer{max-width:880px;margin:0 auto;padding:0 20px 30px;font-size:12px;color:var(--sub)}
+</style>
+</head>
+<body>
+<header>
+  <h1>丹匠グループ 業務アプリ</h1>
+  <p>使うアプリを選んでください。中身を見るには、それぞれのアプリで暗証番号やログインが必要です。</p>
+</header>
+<main id="app"></main>
+<footer>このページはリンク集です。数字や取引先の情報は載せていません。</footer>
+<script>
+// リンク先を変えるときは、ここだけ直す。url が空のものは「準備中」と表示する。
+// 数字・取引先名・暗証番号はこのページに書かない（公開ページのため）。
+const SECTIONS = [
+  { name: '請求書', items: [
+    { icon: '🧾', title: '請求書台帳', desc: '5事業の請求書の一覧・入金の状況（Notion）', co: '丹匠グループ',
+      url: 'https://www.notion.so/4349fb7712638165b454d01736295515' },
+  ]},
+  { name: '事業のアプリ', items: [
+    { icon: '🌰', title: '栗　注文・発送管理', desc: '注文・発送・請求書', co: '丹波農商',
+      url: 'https://kuriharayusuke-19911024.github.io/order-ship/' },
+    { icon: '🌾', title: '牧草管理', desc: '納品・在庫・請求書', co: '丹波土匠',
+      url: 'https://rococo-unicorn-d5a698.netlify.app/' },
+    { icon: '♻️', title: '堆肥　管理画面', desc: '発注・散布実績・請求書', co: '丹波農商',
+      url: 'https://kuriharayusuke-19911024.github.io/rice-order/tamba_admin.html' },
+    { icon: '💧', title: '活性誘導水', desc: '注文・月末請求', co: '丹波土匠',
+      url: 'https://kuriharayusuke-19911024.github.io/kassei-suido/' },
+    { icon: '🍱', title: '食品　発注管理', desc: '発注・在庫・請求書', co: '丹波農商・丹農食品',
+      url: 'https://tanba-hatchu.vercel.app/' },
+  ]},
+];
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+document.getElementById('app').innerHTML = SECTIONS.map(s => `
+  <h2>${esc(s.name)}</h2>
+  <div class="grid">${s.items.map(a => `
+    <a class="card${a.url ? '' : ' off'}" ${a.url ? `href="${esc(a.url)}" target="_blank" rel="noopener"` : ''}>
+      <div class="ic">${a.icon}</div>
+      <div><div class="t">${esc(a.title)}</div>
+        <div class="d">${esc(a.url ? a.desc : '準備中')}</div>
+        <span class="co">${esc(a.co)}</span></div>
+    </a>`).join('')}
+  </div>`).join('');
+</script>
+</body>
+</html>
