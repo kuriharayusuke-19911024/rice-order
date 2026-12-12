@@ -52,6 +52,10 @@ function doPost(e) {
       case 'issueNo':  return json_(withLock_(function () { return { number: issueNo_(d.business, d.issueDate) }; }));
       case 'status':   return json_(withLock_(function () { return setStatus_(d); }));
       case 'paid':     return json_(withLock_(function () { return markPaid_(d.business, d.number, d.paidDate, d.amount, d.memo || '手入力'); }));
+      // ↓ 請求書台帳アプリ（tansho/ledger.html）から使う
+      case 'list':     return json_({ rows: queryAll_(null), today: today_() });
+      case 'setKana':  return json_(withLock_(function () { return setKana_(d); }));
+      case 'sync':     return json_({ log: dailyJob() });
       default:         return json_({ error: '不明な操作: ' + d.action });
     }
   } catch (err) {
@@ -179,6 +183,17 @@ function setStatus_(d) {
   if (d.status === '送付済') props['送付日'] = date_(ymd_(d.sentDate) || today_());
   notionUpdate_(r.id, props);
   return { ok: true };
+}
+
+// 振込名義（カナ）を入れる。同じ宛先の未入金の請求書にもまとめて入れる
+function setKana_(d) {
+  var rows = findRows_({ business: d.business, number: d.number });
+  if (!rows.length) throw new Error('台帳に見つかりません: ' + d.number);
+  var to = rows[0].to, n = 0;
+  queryAll_({ property: '宛先', rich_text: { equals: to } }).forEach(function (r) {
+    if (r.id === rows[0].id || OPEN_STATES.indexOf(r.status) >= 0) { notionUpdate_(r.id, { '振込名義': text_(d.kana || '') }); n++; }
+  });
+  return { ok: true, updated: n };
 }
 
 function markPaid_(business, number, paidDate, amount, memo) {
@@ -382,7 +397,9 @@ function row_(p) {
   return { id: p.id, number: t('番号'), business: s('事業'), company: s('会社'), to: t('宛先'),
            total: pr['合計'] ? pr['合計'].number : null, status: s('状態'), period: t('対象月'),
            issueDate: dt('発行日'), dueDate: dt('支払期限'), kana: t('振込名義'), memo: t('照合メモ'),
-           version: pr['版'] ? pr['版'].number : 1 };
+           version: pr['版'] ? pr['版'].number : 1, sentDate: dt('送付日'), paidDate: dt('入金日'),
+           paidAmount: pr['入金額'] ? pr['入金額'].number : null, pdf: pr['請求書PDF'] ? pr['請求書PDF'].url : '',
+           source: s('元アプリ'), replacedFrom: t('差し替え元'), url: p.url };
 }
 
 function title_(s) { return { title: [{ text: { content: String(s) } }] }; }

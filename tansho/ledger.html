@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>請求書台帳｜丹匠グループ</title>
+<style>
+  :root{--bg:#f6f3ee;--card:#fff;--ink:#2b2620;--sub:#7a6f62;--line:#e6ded2;--accent:#5b7a3a;--warn:#b7791f;--bad:#b33a3a;--ok:#2f7d4a}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55;font-size:14px}
+  header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+  .hd{max-width:960px;margin:0 auto;padding:12px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .hd h1{font-size:17px;margin:0;flex:1}
+  .hd a{color:var(--sub);font-size:12.5px;text-decoration:none}
+  nav{max-width:960px;margin:0 auto;padding:0 16px 8px;display:flex;gap:6px}
+  nav button{flex:1}
+  main{max-width:960px;margin:0 auto;padding:12px 16px 60px}
+  button,select,input{font:inherit;color:inherit}
+  button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:7px 12px;cursor:pointer}
+  button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  button.pri{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.danger{color:var(--bad)}
+  button:disabled{opacity:.5}
+  select,input{border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:#fff;max-width:100%}
+  .filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  .sum{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .sum div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-width:120px}
+  .sum small{display:block;color:var(--sub);font-size:11.5px}
+  .sum b{font-size:16px}
+  .row{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
+  .row:hover{border-color:var(--accent)}
+  .r1{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+  .r1 b{font-size:15px}
+  .r2{color:var(--sub);font-size:12.5px;display:flex;gap:10px;flex-wrap:wrap;margin-top:2px}
+  .tag{display:inline-block;font-size:11.5px;border-radius:999px;padding:0 8px;border:1px solid var(--line);white-space:nowrap}
+  .s-確定{background:#eef0f3}.s-送付済{background:#e5eefb;color:#2b5aa0}.s-入金済{background:#e4f3e9;color:var(--ok)}
+  .s-要確認{background:#fdf3dc;color:var(--warn)}.s-取消{background:#fbe6e6;color:var(--bad)}.s-差し替え済{color:var(--sub)}
+  .late{color:var(--bad);font-weight:700}
+  .memo{margin-top:6px;font-size:12.5px;background:#fdf8ec;border-radius:8px;padding:6px 8px;color:#6b5a2e}
+  .empty{color:var(--sub);text-align:center;padding:30px 0}
+  h2{font-size:14px;color:var(--sub);margin:18px 0 8px}
+  .login{max-width:420px;margin:40px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px}
+  .login label{display:block;font-size:12.5px;color:var(--sub);margin:10px 0 4px}
+  .login input{width:100%}
+  dialog{border:none;border-radius:14px;padding:0;width:min(560px,94vw);max-height:90vh}
+  dialog::backdrop{background:rgba(0,0,0,.35)}
+  .dlg{padding:16px 18px}
+  .dlg h3{margin:0 0 4px;font-size:17px}
+  .kv{display:grid;grid-template-columns:7em 1fr;gap:4px 10px;margin:12px 0;font-size:13.5px}
+  .kv span:nth-child(odd){color:var(--sub)}
+  .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+  .cand{display:flex;justify-content:space-between;gap:8px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin-top:6px;font-size:12.5px}
+  #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:999px;padding:8px 16px;font-size:13px;display:none;z-index:20}
+</style>
+</head>
+<body>
+<header>
+  <div class="hd"><h1>🧾 請求書台帳</h1><a href="./">← アプリ一覧</a><button id="reload" title="最新を読み込む">↻</button></div>
+  <nav id="tabs">
+    <button data-tab="todo" class="on">要対応</button>
+    <button data-tab="list">一覧</button>
+  </nav>
+</header>
+<main id="main"></main>
+<dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
+<div id="toast"></div>
+
+<script>
+/* 請求書台帳アプリ
+   - データの正本は Notion の「🧾 請求書台帳」。このページは中継GAS（tansho/ledger/Code.gs）を通して読み書きする
+   - このページ自体には数字も取引先も書かない（公開ページのため）。台帳のURLと合言葉を入れた端末だけに中身が出る
+   - 台帳のURL・合言葉は活性誘導水のアプリと同じ保存場所（この端末のブラウザ）を使う */
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const yen = n => n == null ? "—" : "¥" + Math.round(Number(n)).toLocaleString("ja-JP");
+const md = s => s ? s.slice(5).replace("-", "/") : "—";
+const OPEN = ["確定", "送付済", "要確認"];
+const BUSINESSES = ["栗", "牧草", "堆肥", "活性誘導水", "食品"];
+const COMPANIES = ["丹波農商", "丹波土匠", "丹農食品"];
+const STATES = ["確定", "送付済", "要確認", "入金済", "取消", "差し替え済"];
+
+let ROWS = [], TODAY = "", TAB = "todo";
+const F = JSON.parse(localStorage.getItem("ledgerFilter") || '{"co":"","biz":"","ym":"","st":"open","q":""}');
+
+function toast(m){ const t = $("toast"); t.textContent = m; t.style.display = "block"; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = "none", 2600); }
+
+async function api(body){
+  const url = localStorage.getItem("ledgerUrl"), key = localStorage.getItem("ledgerKey");
+  if(!url || !key){ showLogin(); throw new Error("台帳のURLと合言葉を入れてください"); }
+  const r = await fetch(url, { method:"POST", headers:{ "Content-Type":"text/plain" }, body: JSON.stringify(Object.assign({ key }, body)) });
+  const j = await r.json();
+  if(j.error === "unauthorized"){ localStorage.removeItem("ledgerKey"); showLogin("合言葉が違います"); throw new Error("合言葉が違います"); }
+  if(j.error) throw new Error(j.error);
+  return j;
+}
+
+function showLogin(msg){
+  $("tabs").style.display = "none";
+  $("main").innerHTML = `<div class="login">
+    <b>台帳につなぐ</b>
+    <p style="color:var(--sub);font-size:12.5px;margin:6px 0 0">最初の1回だけ入れます（この端末に覚えます）。</p>
+    ${msg ? `<p style="color:var(--bad)">${esc(msg)}</p>` : ""}
+    <label>台帳のURL（GASのウェブアプリのURL）</label><input id="lgUrl" value="${esc(localStorage.getItem("ledgerUrl") || "")}" placeholder="https://script.google.com/macros/s/…/exec">
+    <label>合言葉</label><input id="lgKey" type="password">
+    <div class="acts"><button class="pri" id="lgGo">つなぐ</button></div></div>`;
+  $("lgGo").onclick = () => {
+    const u = $("lgUrl").value.trim(), k = $("lgKey").value.trim();
+    if(!/^https:\/\/script\.google\.com\//.test(u)){ alert("GASのURL（https://script.google.com/… ）を入れてください"); return; }
+    if(!k){ alert("合言葉を入れてください"); return; }
+    localStorage.setItem("ledgerUrl", u); localStorage.setItem("ledgerKey", k);
+    $("tabs").style.display = ""; load();
+  };
+}
+
+async function load(){
+  $("main").innerHTML = '<div class="empty">読み込み中…</div>';
+  try{
+    const j = await api({ action:"list" });
+    ROWS = j.rows || []; TODAY = j.today || new Date().toISOString().slice(0,10);
+    render();
+  }catch(e){ if(localStorage.getItem("ledgerKey")) $("main").innerHTML = `<div class="empty">読み込めませんでした：${esc(e.message)}</div>`; }
+}
+
+const isOpen = r => OPEN.includes(r.status);
+const isLate = r => isOpen(r) && r.dueDate && r.dueDate < TODAY;
+const daysLate = r => Math.round((new Date(TODAY) - new Date(r.dueDate)) / 864e5);
+
+function rowHtml(r){
+  return `<div class="row" data-id="${esc(r.id)}">
+    <div class="r1"><b>${esc(r.to)}</b><b>${yen(r.total)}</b></div>
+    <div class="r2"><span class="tag s-${esc(r.status)}">${esc(r.status)}</span><span>${esc(r.business)}・${esc(r.company)}</span><span>No.${esc(r.number)}</span>
+      <span>${esc(r.period)}分</span><span class="${isLate(r) ? "late" : ""}">期限 ${md(r.dueDate)}${isLate(r) ? `（${daysLate(r)}日超過）` : ""}</span>
+      ${r.status === "入金済" ? `<span>入金 ${md(r.paidDate)}</span>` : ""}</div>
+    ${r.memo && isOpen(r) ? `<div class="memo">${esc(r.memo)}</div>` : ""}
+  </div>`;
+}
+
+function render(){
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === TAB));
+  if(TAB === "todo") renderTodo(); else renderList();
+  document.querySelectorAll(".row").forEach(el => el.onclick = () => openDetail(el.dataset.id));
+}
+
+function renderTodo(){
+  const late = ROWS.filter(isLate).sort((a,b) => a.dueDate.localeCompare(b.dueDate));
+  const check = ROWS.filter(r => r.status === "要確認" || (isOpen(r) && r.memo && /候補/.test(r.memo)));
+  const notSent = ROWS.filter(r => r.status === "確定" && !isLate(r));
+  const open = ROWS.filter(isOpen);
+  const sumOpen = open.reduce((s,r) => s + (r.total || 0), 0), sumLate = late.reduce((s,r) => s + (r.total || 0), 0);
+  $("main").innerHTML = `
+    <div class="sum"><div><small>未入金</small><b>${open.length}件 ${yen(sumOpen)}</b></div>
+      <div><small>期限切れ</small><b class="${late.length ? "late" : ""}">${late.length}件 ${yen(sumLate)}</b></div>
+      <div><small>要確認</small><b>${check.length}件</b></div></div>
+    <h2>⚠️ 期限切れ・未入金（${late.length}）</h2>${late.map(rowHtml).join("") || '<div class="empty">ありません</div>'}
+    <h2>🔍 要確認（二重請求の疑い・入金の候補）（${check.length}）</h2>${check.map(rowHtml).join("") || '<div class="empty">ありません</div>'}
+    <h2>📨 まだ送っていない（${notSent.length}）</h2>${notSent.map(rowHtml).join("") || '<div class="empty">ありません</div>'}`;
+}
+
+function renderList(){
+  const months = [...new Set(ROWS.map(r => r.period).filter(Boolean))].sort().reverse();
+  const opt = (v, cur, label) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(label || v)}</option>`;
+  let list = ROWS.filter(r => (!F.co || r.company === F.co) && (!F.biz || r.business === F.biz) && (!F.ym || r.period === F.ym)
+    && (F.st === "" || (F.st === "open" ? isOpen(r) : r.status === F.st))
+    && (!F.q || (r.to + " " + r.number).toLowerCase().includes(F.q.toLowerCase())));
+  list.sort((a,b) => (b.issueDate || "").localeCompare(a.issueDate || ""));
+  const sum = list.reduce((s,r) => s + (r.total || 0), 0), unpaid = list.filter(isOpen).reduce((s,r) => s + (r.total || 0), 0);
+  $("main").innerHTML = `
+    <div class="filters">
+      <select id="fCo">${opt("", F.co, "会社：すべて")}${COMPANIES.map(c => opt(c, F.co)).join("")}</select>
+      <select id="fBiz">${opt("", F.biz, "事業：すべて")}${BUSINESSES.map(c => opt(c, F.biz)).join("")}</select>
+      <select id="fYm">${opt("", F.ym, "月：すべて")}${months.map(m => opt(m, F.ym, m.replace("-", "年") + "月分")).join("")}</select>
+      <select id="fSt">${opt("open", F.st, "未入金のみ")}${opt("", F.st, "状態：すべて")}${STATES.map(c => opt(c, F.st)).join("")}</select>
+      <input id="fQ" placeholder="宛先・番号で探す" value="${esc(F.q)}">
+    </div>
+    <div class="sum"><div><small>件数</small><b>${list.length}件</b></div><div><small>合計</small><b>${yen(sum)}</b></div><div><small>うち未入金</small><b>${yen(unpaid)}</b></div></div>
+    ${list.map(rowHtml).join("") || '<div class="empty">当てはまる請求書はありません</div>'}`;
+  const save = () => { localStorage.setItem("ledgerFilter", JSON.stringify(F)); render(); };
+  $("fCo").onchange = e => { F.co = e.target.value; save(); };
+  $("fBiz").onchange = e => { F.biz = e.target.value; save(); };
+  $("fYm").onchange = e => { F.ym = e.target.value; save(); };
+  $("fSt").onchange = e => { F.st = e.target.value; save(); };
+  $("fQ").onchange = e => { F.q = e.target.value; save(); };
+}
+
+function openDetail(id){
+  const r = ROWS.find(x => x.id === id); if(!r) return;
+  // 照合メモの「YYYY-MM-DD 名義」を候補ボタンにする
+  const cands = isOpen(r) && r.memo ? [...r.memo.matchAll(/(\d{4}-\d{2}-\d{2}) ([^/（]+)/g)].map(m => ({ date:m[1], desc:m[2].trim() })) : [];
+  $("dlgBody").innerHTML = `
+    <h3>${esc(r.to)}</h3><span class="tag s-${esc(r.status)}">${esc(r.status)}</span>
+    <div class="kv">
+      <span>番号</span><span>${esc(r.number)}${r.version > 1 ? `（${r.version}版・差し替え元 ${esc(r.replacedFrom)}）` : ""}</span>
+      <span>会社・事業</span><span>${esc(r.company)}・${esc(r.business)}</span>
+      <span>対象月</span><span>${esc(r.period)}</span>
+      <span>発行日</span><span>${esc(r.issueDate || "—")}</span>
+      <span>合計（税込）</span><span><b>${yen(r.total)}</b></span>
+      <span>支払期限</span><span class="${isLate(r) ? "late" : ""}">${esc(r.dueDate || "—")}${isLate(r) ? `（${daysLate(r)}日超過）` : ""}</span>
+      <span>送付日</span><span>${esc(r.sentDate || "—")}</span>
+      <span>入金</span><span>${r.paidDate ? esc(r.paidDate) + "　" + yen(r.paidAmount ?? r.total) : "—"}</span>
+      <span>振込名義</span><span>${esc(r.kana || "（未登録）")} <button id="dKana" style="padding:2px 8px;font-size:12px">変更</button></span>
+      ${r.memo ? `<span>メモ</span><span style="white-space:pre-wrap">${esc(r.memo)}</span>` : ""}
+    </div>
+    ${cands.length ? `<b style="font-size:13px">入金の候補（通帳）</b>${cands.map((c,i) => `<div class="cand"><span>${esc(c.date)}　${esc(c.desc)}</span><button class="pri" data-cand="${i}">この入金</button></div>`).join("")}` : ""}
+    <div class="acts">
+      ${r.pdf ? `<a href="${esc(r.pdf)}" target="_blank" rel="noopener"><button>📄 請求書</button></a>` : ""}
+      ${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener"><button>Notionで開く</button></a>` : ""}
+      ${r.status === "確定" ? `<button class="pri" data-st="送付済">📨 送付済にする</button>` : ""}
+      ${r.status === "要確認" ? `<button class="pri" data-st="確定">✅ 問題なし（確定に戻す）</button>` : ""}
+      ${isOpen(r) ? `<button class="pri" id="dPaid">💰 入金済にする</button>` : ""}
+      ${isOpen(r) ? `<button class="danger" data-st="取消">取消</button>` : ""}
+      <button id="dClose">閉じる</button>
+    </div>`;
+  const dlg = $("dlg"); dlg.showModal();
+  $("dClose").onclick = () => dlg.close();
+  const run = async (body, msg) => {
+    dlg.querySelectorAll("button").forEach(b => b.disabled = true);
+    try{ await api(Object.assign({ business:r.business, number:r.number }, body)); toast(msg); dlg.close(); load(); }
+    catch(e){ alert("できませんでした：" + e.message); dlg.querySelectorAll("button").forEach(b => b.disabled = false); }
+  };
+  dlg.querySelectorAll("[data-st]").forEach(b => b.onclick = () => {
+    const st = b.dataset.st;
+    if(st === "取消" && !confirm(`No.${r.number} を取消にしますか？`)) return;
+    run({ action:"status", status:st }, st + "にしました");
+  });
+  dlg.querySelectorAll("[data-cand]").forEach(b => b.onclick = () => {
+    const c = cands[+b.dataset.cand];
+    if(!confirm(`${c.date} の入金（${c.desc}）を、この請求書の入金として入金済にしますか？`)) return;
+    run({ action:"paid", paidDate:c.date, amount:r.total, memo:"通帳の候補から選んで入金済：" + c.date + " " + c.desc }, "入金済にしました");
+  });
+  if($("dPaid")) $("dPaid").onclick = () => {
+    const d = prompt("入金日（YYYY-MM-DD）", TODAY); if(d === null) return;
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){ alert("日付は 2026-12-25 の形で入れてください"); return; }
+    const a = prompt("入金額（円）", r.total); if(a === null) return;
+    run({ action:"paid", paidDate:d, amount:Number(String(a).replace(/[^\d]/g, "")) || r.total, memo:"台帳アプリで入金済" }, "入金済にしました");
+  };
+  $("dKana").onclick = () => {
+    const k = prompt("通帳に出る振込名義（カナ）。例：ｶ)ﾀﾝﾊﾞ\n入れると、次から通帳と自動で照合します", r.kana || ""); if(k === null) return;
+    run({ action:"setKana", kana:k.trim() }, "振込名義を入れました");
+  };
+}
+
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => { TAB = b.dataset.tab; render(); });
+$("reload").onclick = load;
+if(localStorage.getItem("ledgerUrl") && localStorage.getItem("ledgerKey")) load(); else showLogin();
+</script>
+</body>
+</html>

@@ -37,7 +37,9 @@
 // 数字・取引先名・暗証番号はこのページに書かない（公開ページのため）。
 const SECTIONS = [
   { name: '請求書', items: [
-    { icon: '🧾', title: '請求書台帳', desc: '5事業の請求書の一覧・入金の状況（Notion）', co: '丹匠グループ',
+    { icon: '🧾', title: '請求書台帳', desc: '5事業の請求書の一覧・入金の消し込み・期限切れ', co: '丹匠グループ',
+      url: './ledger.html' },
+    { icon: '📒', title: '請求書台帳（Notion）', desc: '台帳の元データ（智史くんのダッシュボードもここを読む）', co: '丹匠グループ',
       url: 'https://www.notion.so/4349fb7712638165b454d01736295515' },
   ]},
   { name: '事業のアプリ', items: [
@@ -58,7 +60,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 document.getElementById('app').innerHTML = SECTIONS.map(s => `
   <h2>${esc(s.name)}</h2>
   <div class="grid">${s.items.map(a => `
-    <a class="card${a.url ? '' : ' off'}" ${a.url ? `href="${esc(a.url)}" target="_blank" rel="noopener"` : ''}>
+    <a class="card${a.url ? '' : ' off'}" ${a.url ? `href="${esc(a.url)}"${a.url.startsWith('./') ? '' : ' target="_blank" rel="noopener"'}` : ''}>
       <div class="ic">${a.icon}</div>
       <div><div class="t">${esc(a.title)}</div>
         <div class="d">${esc(a.url ? a.desc : '準備中')}</div>

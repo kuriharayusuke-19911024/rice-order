@@ -1,6 +1,7 @@
 # tansho-apps（丹匠グループ 業務アプリ）
 
 - `index.html` … 入口ページ（アプリへのリンク集。数字・取引先・暗証番号は載せない）
+- `ledger.html` … 請求書台帳アプリ（要対応＝期限切れ・要確認・未送付／一覧＝会社・事業・月・状態で絞り込み／送付済・入金済・取消・振込名義の登録）。台帳のURLと合言葉を入れた端末だけに中身が出る
 - `ledger/Code.gs` … 請求書台帳の中継GAS（各アプリの請求書を Notion「🧾 請求書台帳」に集め、入金済を自動でつける）
 
 対象：栗・牧草・堆肥・活性誘導水・食品（丹波農商・丹波土匠・丹農食品）。NATURE KOBE は対象外。
@@ -51,3 +52,4 @@
 ## 入口ページ
 
 rice-order の GitHub Pages で公開：`https://kuriharayusuke-19911024.github.io/rice-order/tansho/`
+請求書台帳アプリ：`https://kuriharayusuke-19911024.github.io/rice-order/tansho/ledger.html`（最初に台帳のURL＝7で控えたURL と合言葉＝LEDGER_KEY を入れる）
