@@ -87,6 +87,17 @@ function register_(d) {
   if (!(total >= 0)) throw new Error('合計が数字ではありません');
   var issueDate = ymd_(d.issueDate) || today_();
   var period = String(d.period || issueDate.slice(0, 7)).slice(0, 7);
+
+  // 番号を持たないアプリ（活性誘導水・食品）：同じ宛先・同じ月がもう台帳にあれば、新しい番号は出さない
+  if (!String(d.number || '').trim() && !d.replace) {
+    var prev0 = findRows_({ business: d.business, company: company, to: d.to, period: period })
+      .filter(function (r) { return DEAD_STATES.indexOf(r.status) < 0; });
+    if (prev0.length) {
+      var p0 = prev0[0];
+      if (p0.total === total) return { ok: true, number: p0.number, status: p0.status, existed: true };
+      return { ok: false, needReplace: true, number: p0.number, total: p0.total, status: p0.status };
+    }
+  }
   var number = String(d.number || '').trim() || issueNo_(d.business, issueDate);
 
   var props = {
@@ -117,7 +128,7 @@ function register_(d) {
 
   // 2) 同じ事業・宛先・月に、別の番号の生きている請求書がある → 差し替え or 要確認
   var memo = '';
-  var others = findRows_({ business: d.business, to: d.to, period: period })
+  var others = findRows_({ business: d.business, company: company, to: d.to, period: period })
     .filter(function (r) { return DEAD_STATES.indexOf(r.status) < 0; });
   var status = d.status || '確定';
   if (others.length) {
@@ -346,10 +357,11 @@ function queryAll_(filter) {
   return out;
 }
 
-// q: {business, number?, to?, period?}
+// q: {business, company?, number?, to?, period?}
 function findRows_(q) {
   var and = [];
   if (q.business) and.push({ property: '事業', select: { equals: q.business } });
+  if (q.company) and.push({ property: '会社', select: { equals: q.company } });
   if (q.number) and.push({ property: '番号', title: { equals: String(q.number) } });
   if (q.to) and.push({ property: '宛先', rich_text: { equals: String(q.to) } });
   if (q.period) and.push({ property: '対象月', rich_text: { equals: String(q.period) } });
